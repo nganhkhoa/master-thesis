@@ -23,7 +23,7 @@ We model three languages: #langb, #langc, #lange, and two compiler variants, one
 
 `(compile C:Γ C:x C:τ E:x)`
 
-where `C:` belongs to #langc and `E:` belongs to #lange, and the input output model is `(compile I I O O)`. The interesting compilation rules are displayed in @redex-compiler-non-local. @redex-compiler-local shows the in-place-handler compiler variant where all rules are kept except for the flat compilation rule accompanied by a handler. The whole-program compiler inserts the contract-checking effect $heffcheck$. This is represented in Redex by defining a `genericeff` and used in terms `lambda`, `perform` in the compilation rules. For the #rn("T1") and #rn("T2") translations, wrappers must be applied. The wrappers in Redex for #rn("T1") is in @redex-deep-compiler-wrapper and for #rn("T2") is in @redex-shallow-compiler-wrapper.
+where `C:` belongs to #langc and `E:` belongs to #lange, and the input output model is `(compile I I O O)`. The interesting compilation rules are displayed in @redex-compiler-non-local. @redex-compiler-local shows the in-place-handler compiler variant where all rules are kept except for the flat compilation rule accompanied by a handler. The whole-program compiler inserts the contract-checking effect $heffcheck$. This is represented in Redex by defining a `genericeff` and used in terms `lambda`, `perform` in the compilation rules. For the #rn("T2") and #rn("T3") translations, wrappers must be applied. The Redex wrapper for #rn("T2") is in @redex-deep-compiler-wrapper, and the wrapper for #rn("T3") is in @redex-shallow-compiler-wrapper.
 
 #figure(caption: "Compiler for a whole-program handler")[
 ```racket
@@ -82,7 +82,7 @@ where `C:` belongs to #langc and `E:` belongs to #lange, and the input output mo
 ] <redex-compiler-local>
 
 
-#figure(caption: [Redex #rn("T1") wrapper])[
+#figure(caption: [Redex #rn("T2") wrapper])[
 ```racket
 (define-term h-check
   ((effcheck
@@ -96,7 +96,7 @@ where `C:` belongs to #langc and `E:` belongs to #lange, and the input output mo
 ```
 ] <redex-deep-compiler-wrapper>
 
-#figure(caption: [Redex #rn("T2") wrapper])[
+#figure(caption: [Redex #rn("T3") wrapper])[
 ```racket
 (define-term effcheck 𝒞)
 

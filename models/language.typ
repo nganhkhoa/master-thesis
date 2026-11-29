@@ -154,12 +154,21 @@
 // d = deep, s = shallow, l = in-place handler. Deep is the default for generic rules.
 #let compile(src, target, m: none) = {
   if m != none or m == l {
-    $#src med attach(arrow.r.tail, tr: l) med #target$
+    $#src med arrow.r.twohead med #target$
   } else {
-    $#src med arrow.r.tail med #target$
+    $#src med arrow.r.twohead.bar med #target$
   }
 }
 #let typecompile(t) = $#t^*$
 
 
 #let underline(color, it) = box(stroke: (bottom: 1pt + color), outset: (bottom: 2pt, left: 0pt, right: 0pt), $it$)
+
+#let h1 = $h_i$
+#let h2 = $h_w$
+
+#let rn(r) = $mono(#r)$
+#let T1 = rn("T1")
+#let T2 = rn("T2")
+#let T3 = rn("T3")
+#let rel(e) = $accent(#e, tilde)$

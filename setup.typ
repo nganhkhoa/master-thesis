@@ -12,11 +12,13 @@
   set text(
     size: 12pt,
     font: "New Computer Modern",
+    hyphenate: false,
   )
 
   // Northwestern's thesis guidelines require double-spaced body text.
   set par(
     leading: 1.5em,
+    spacing: 1.5em,
     justify: true,
     first-line-indent: 1.5em,
   )

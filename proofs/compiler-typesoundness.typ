@@ -215,7 +215,16 @@ $
   ))
 ]
 
-== Translations #rn("T1") Type Equivalence
+== Translation #rn("T1") Type Equivalence
+
+#proof(of: <compiler-type-ts-effect-safety-local>)[
+
+  #derivation((
+    ($type(dot.op, e', tau)$, [@compiler-type-ts-in-place]),
+  ))
+]
+
+== Translation #rn("T2") Type Equivalence
 
 The deep handler wrapper from the compiler equivalence proof removes $heffcheck$ from the effect row. We rewrite the wrapper as follows:
 
@@ -267,7 +276,7 @@ Note that $h_w$ signature matches $Sigma(heffcheck)$ if we replace $alpha$ with 
   ))
 ]
 
-== Translation #rn("T2") Type Equivalence
+== Translation #rn("T3") Type Equivalence
 
 #let hcheck = $kw("H")$
 
@@ -304,14 +313,5 @@ Note that $h_w$ signature matches $Sigma(heffcheck)$ if we replace $alpha$ with 
     ($type(Gamma_w, lambda f : teff(unit,hc,alpha). apply(handler(hcheck, m: s), f), teff((teff(unit,hc,alpha)),mteff,alpha), type: "val")$, rn("T-E-Abs")),
     ($type(dot.op, Lambda alpha. lambda f. apply(handler(hcheck, m: s), f), forall alpha. teff((teff(unit,hc,alpha)),mteff,alpha), type: "val")$, rn("T-E-TAbs")),
     ($type(dot.op, wrap_s, forall alpha. teff((teff(unit,hc,alpha)),mteff,alpha), type: "val")$, rn("T-Fix")),
-  ))
-]
-
-== Translation #rn("T3") Type Equivalence
-
-#proof(of: <compiler-type-ts-effect-safety-local>)[
-
-  #derivation((
-    ($type(dot.op, e', tau)$, [@compiler-type-ts-in-place]),
   ))
 ]

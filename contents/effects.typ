@@ -20,19 +20,29 @@
 
 == #lange Language <chapter-effects>
 
-Effect handlers provide programmers a universal way to define side-effects, including exceptions, states, input/output systems. Effects was first defined algebraically by @gordon2003algebraic, few years later, @gordon2013handling defines a universal way to handle algebraic effects. Since then, effect handlers is adapted closer to programming language with languages Frank#footnote(link("https://github.com/frank-lang/frank")) @lukas2020doo and Koka#footnote(link("https://koka-lang.github.io/koka/doc/index.html")) @leijen2017type. The idea behind effects and handlers is simple, an effect is considered as a function with its body provided by a handler in-scope/pre-installed.
+Algebraic effect handlers provide programmers a universal way to define side-effects, including exceptions, states, input/output systems. Effects was first defined algebraically by @gordon2003algebraic, few years later, @gordon2013handling defined a handlers to interpret algebraic effects. Since then, effect handlers is adapted closer to programming language with languages such as Frank#footnote(link("https://github.com/frank-lang/frank")) @lukas2020doo and Koka#footnote(link("https://koka-lang.github.io/koka/doc/index.html")) @leijen2017type. Most recently, effect handlers are adopted in OCaml#footnote(link("https://discuss.ocaml.org/t/ocaml-5-0-0-is-out/10974")) following the works of @k2021retrofitting.
 
-Modeling languages with effects is complex. The Frank language relies on Call-By-Push-Value (CBPV) @levy2013call semantics to separate between values, always effect-free, and computations, which may carry effects. In CBPV, a computation $M$ is a _suspended thunk_, which by itself has no effects until it is _forced_ $!M$. Most programmers are not used to this computational model of CBPV, fortunately, the notion of a thunk can be simulated by a function waiting to be applied, $lambda \_. e$, and forced means to apply the function $apply((lambda \_. e),unit)$. With this notion, the Koka language was built under System $F_omega$, ultilizing kind for effects. For the rest of the dissertation, we use the semantics closer to the Koka language.
+// The idea behind effects and handlers is simple, an effect is considered as a function with its body provided by a handler in-scope/pre-installed. Effect invocation, usually call effect performing, looks up the current environment for a handler.
 
-A program is given definitions of possible effects, for example $"Console"$ denotes read/write capability over the console, or $"Network"$ denotes read/write capability over sockets. The the program can invoke these pre-defined effects. An effect is a set of _operations_, e.g., $"Console"$ effect has operations $"Read","Write"$. Users write invocations to operations, not effects, and the code produces the corresponding effect. Calling an operation is undefined without handler pre-installed. Therefore, users must manually install a handler to the program, or part of code, to interpret the effect. A handler for an effect is a mapping between all operations to its handler functions, $"Read" -> f_"read"; "Write" -> f_"write"$. With a handler in-scope, operations can be defined, and executes accordingly.
+// Modeling languages with effects is complex. The Frank language relies on Call-By-Push-Value (CBPV) @levy2013call semantics to separate between values, always effect-free, and computations, which may carry effects. In CBPV, a computation $M$ is a _suspended thunk_, which by itself has no effects until it is _forced_ $!M$. Most programmers are not used to this computational model of CBPV, fortunately, the notion of a thunk can be simulated by a function waiting to be applied, $lambda \_. e$, and forced means to apply the function $apply((lambda \_. e),unit)$. With this notion, the Koka language was built under System $F_omega$, ultilizing kind for effects. For the rest of the dissertation, we use the semantics closer to the Koka language.
 
-Writing programs using effects and effect handlers streamlines the coding process. A module dealing with inputs/outputs can specify an effect $"Process"$ with two operations $"Input","Output"$ and be ignorant to the actual implementation. A different model then defines a handler providing $"Input","Output"$ as file-backed or network-backed or database-backed read/write. Moreover, handlers can encode states, without using mutable boxes.
+Effect invocations are functions with its body defined in a handler in-scope. Effects are invoked with a value, similarly to function applications. When the execution reaches an effect invocation, it "looks" upwards for any handler already installed. Only the closest handler is used. Because of this, invoking the same effect on two different scopes may have different interpretations depending on the handler installed. From the handler perspective, it "catches" an effect invocation. A nice thing about handlers is that they can "throw" the effect again for upper handlers to catch. Usually effects are named, and handlers "catch" effects by name.
 
-In the subsequent sections, we give some examples for effect handler usage under the #lange language.
+There are different naming schemes exist and in this dissertation, we use the naming scheme used by the Koka language. It is best to illustrate the naming scheme using an example program having access to the console and wants to read or write from the console. Programmers can define this as an effect $"Console"$ with two _operations_ $"Read","Write"$. Then, they can write invocations to the operations, not effects. Calling an operation is undefined without any handler installed. Therefore, programmers must manually install a handler to the program, or part of code using the effect. A handler for an effect is a mapping between all operations to its handler functions, ${ "Read" -> f_"read"; "Write" -> f_"write" }$. Assume the function `write_text` writes to the console using the operation $"Write"$. This function is said to perform the $"Console"$ effect and programmers must install handler for the $"Console"$ effect for this function. Handler installation is omitted here, since it depends on the language's syntax. Readers can think that a special syntax is introduced to install a handler onto a function.
+
+Handler functions are called with a continuation. Effect invocations interupt the current program flow, but they are expected to continue from where they interupt. For this to work, effect invocation "packs" the rest of the work into a _continuation_, and sends to the handler function together with the invoked value. The handler works with the value, and when finishes, runs the continuation. Usually, the continuation receives a value as the effect result, e.g., reading from the console returns the value read. The continuation captures work up to the handler, not the whole program. A continuation is nothing special but a function, and the handlers can use it in many different ways. They can ignore the continuation to implement early return, or error reporting. They can invoke the continuation more than once, although it is strictly discourage. They can return the continuation, but it is also strictly discourage.
+
+Writing programs using effects and effect handlers streamlines the coding process. A module dealing with inputs/outputs can specify an effect $"Process"$ with two operations $"Input","Output"$ and be ignorant to the actual implementation. A different model then defines a handler providing $"Input","Output"$ as file-backed or network-backed or database-backed read/write.
+
+One of the most useful practical use of effect handlers are state encoding mechanism. In a language without mutable boxes, effect handlers can implement them easily.
+
+In the subsequent sections, we give some examples for effect handlers usage under the #lange language.
 
 === Example <effects-example>
 
-In @handler-example-1, we present a simple example: a program wants to compute $(effdup 2) + 1$ is registered with a handler $h$ for effect #effdup, basically _duplicating_ its input. When an effect is perform, the main program pauses the execution, and push everything later into a continuation $k = lambda y. handle(h, (y + 1), m: d)$, at (i). Here, the continuation registers the handler $h$ again, in case the rest of the program uses $effdup$. When the program is a value, the handler removes itself (ii).
+In @handler-example-1, a deep handler interprets the operation #effdup by doubling its numeric argument. The operation receives $2$, and the handler resumes the captured continuation with $4$. The continuation $k = lambda y. handle(h, (y + 1), m: d)$ reinstalls $h$ around the remaining computation (i). That computation produces $5$, after which the handler is removed (ii).
+
+The examples in this section suppress lambda type and effect annotations and the type abstractions on handler clauses. Assume that the operation signatures in $Sigma$ allow #effdup to take and return a number, #effget to take unit and return a number, and #effset to take and return a number at the displayed type instantiation. The traces show the corresponding term-level reductions.
 
 #figure(
   stack(
@@ -49,10 +59,6 @@ In @handler-example-1, we present a simple example: a program wants to compute $
 
       [],
       [$handle(h, ((apply(perform(effdup, tau: numt), 2)) + 1), m: d)$],
-      [],
-
-      [$estep$],
-      [$handle(h, apply(perform(effdup, tau: numt), 2), m: d)$],
       [],
 
       [$estep$],
@@ -77,15 +83,15 @@ In @handler-example-1, we present a simple example: a program wants to compute $
   caption: [Handler in action]
 ) <handler-example-1>
 
-Handlers can encode states. This is a nice feature to provide a common state across the code. We illustrate the example in @handler-example-2, where a simple state can be managed by two effects _get_ #effget, and _set_ #effset. As can be seen, the continuation now returns a function expecting a state. During handler execution, this state is applied automatically if the handler is installed with initial state. The continuation resumes the program with the new state, made possible because handler is installed with new state.
+@handler-example-2 encodes state using the operations _get_ #effget and _set_ #effset. The handled computation returns a function that accepts the current state. The get clause resumes the continuation with the current state as the operation's result and passes that same state to the resumed computation. The set clause resumes with the old state as its result and passes its argument as the new state. Starting from $0$, the example sets the state to $42$, then gets $42$; the computation therefore returns $0 + 42 + 100 = 142$.
 
-Without careful setup, the program might enter the stuck state because the handler removes itself when the execution completes, making the result applies with the state. For example, this program $apply(handle(h,v, m: d) ,s) estep1 apply(v,s)$ stucks if $v$ is not callable. There are many ways to resolve this problem. The first approach requires the program awareness of the state. The programmer explicitly returns a function taking the result and the state but only returns the result.
+Without careful setup, the program might enter the stuck state because the handler removes itself when the execution completes, making the result applies with the state. For example, this program $apply(handle(h,v, m: d) ,s) estep1 apply(v,s)$ stucks if $v$ is not callable. There are many ways to resolve this problem. The first approach requires the program awareness of the state. The programmer explicitly returns a function taking the result and the state but only returns the result. For an expression $e$ that evaluates to $v$ without invoking an operation handled by $h$, the reductions are:
 
 $
 apply(handle(h, (apply((lambda x. lambda s. x),e)), m: d), s) estep1 apply(handle(h, (apply((lambda x. lambda s. x),v)), m: d), s) estep1 apply((lambda s. v), s) estep v
 $
 
-The second approach is to use _parameterized handlers_ @leijen2017type, which puts the state into the handler expression. The third approach is to augment the handler with a special effect $ekw("return")$, which modifies the value before removing the handler. The example @handler-example-1 chooses the first approach, as it keeps the handler semantics simple, although a programmer needs to pay more attention when dealing with handlers receiving arguments.
+The second approach is to use _parameterized handlers_ @leijen2017type, which puts the state into the handler expression. The third approach is to augment the handler with a special effect $ekw("return")$, which modifies the value before removing the handler. The example @handler-example-2 chooses the first approach, as it keeps the handler semantics simple, although a programmer needs to pay more attention when dealing with handlers receiving arguments.
 
 #figure(
   stack(
@@ -168,7 +174,7 @@ $E_1[handle(h,E_2[apply(perform(op),v,)], m:d)] estep E_1[apply(apply(f,v),(lamb
 
 To find $h$, we provide a metafunction $bop(E)$ that collects possible operations in the context $E$, and validate it with the operation in request.
 
-In typed version, an effect invocation is can be polymorphic. An operation $op$ can be invoked with values of different types. Therefore, the syntax is adjusted to allow type specification on perform and during handler reduction, $apply(apply(perform(op), tau), v)$ and $apply(apply(f[tau],v),k)$. Readers can find the full reduction rules in @effects-reduction-rules.
+In typed version, an effect invocation is can be polymorphic. An operation $op$ can be invoked with values of different types. Therefore, the syntax is adjusted to allow type specification on perform and during handler reduction, $apply(apply(perform(op), tau), v)$ and $apply(apply(f[tau],v),k)$. Other redexes are inherited from #langb as in #rn("Step-E-Base"). And errors stops the program by truncating the program into an error #rn("Step-E-Error"). Readers can find all reduction rules in @effects-reduction-rules.
 
 Before we discuss the typing judgement for #lange, we define how to annotate effect list. A function may invoke multiple effects, for example writing to the console (first effect, $"Console"$) and accessing the internet (second effect, $"Network"$). For that reason, $effs("Console","Network")$ denotes the use of two effects. The syntax can be nested, however they should be considered equivalent to its flatten representation. Moreover, effect's order is not important.
 

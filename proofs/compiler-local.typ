@@ -18,9 +18,9 @@
 #let treq(a,b) = $"EQ"(#a,#b)$
 #let wrap(tau, e) = $apply(kw("wrap")[#tau], (lambda \_. #e))$
 
-= Translation #rn("T3") Equivalence
+= Translation #rn("T1") Equivalence
 
-Proof for translation #rn("T3") with handlers installed in-place of perform in flat contract compilation.
+Proof for translation #rn("T1") with handlers installed in-place of perform in flat contract compilation.
 
 #align(center)[
 #grid(
@@ -220,7 +220,7 @@ By induction on $E^* ~ rel(E)^*$. Follows similarly to @compiler-relation-is-clo
 ] <compiler-local-relation-substitution>
 
 #proof(of: <compiler-local-relation-substitution>)[
-By induction on $e ~ e'$. Follows @compiler-relation-subst because relations ($R_v,R_e$) are the same. For this translation, there is a single case that has their relation different from #rn("T1"),#rn("T2") equivalence proofs.
+By induction on $e ~ e'$. The relations ($R_v,R_e$) agree with those in the #rn("T2") and #rn("T3") equivalence proofs except for one case. The other cases follow @compiler-relation-subst.
 
 - Case $mon(k,l,j,flat(e_1),e_2) ~ handle(heffcheck,apply(perform(effcheck),tuple(k,tuple(rel(e)_1,rel(e)_2))),m:s)$
 

@@ -73,6 +73,6 @@
 #include "proofs/effects.typ"
 
 #include "proofs/compiler-typesoundness.typ"
+#include "proofs/compiler-local.typ"
 #include "proofs/compiler.typ"
 #include "proofs/compiler-shallow.typ"
-#include "proofs/compiler-local.typ"

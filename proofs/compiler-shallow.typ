@@ -21,11 +21,11 @@
 #let treq(a,b) = $"EQ"(#a,#b)$
 #let hcheck = $kw("H")$
 
-= Translation #rn("T2") Equivalance
+= Translation #rn("T3") Equivalence
 
 == Overview
 
-Proof for translation #rn("T2") where the wrapper is using the shallow handler.
+Proof for translation #rn("T3") where the wrapper is using the shallow handler.
 
 #grid(
   columns: (auto,auto,auto),
@@ -517,7 +517,7 @@ $
 #proof(of: <compiler-shallow-correctness>)[
   Where $r = v | blame(k,j)$ and $rel(r) = rel(v) | eblame(k)$
 
-  Let $e^* = "untyped"(rn("T2")(e))$.
+  Let $e^* = "untyped"(rn("T3")(e))$.
 
   #derivation((
     ($e^* estep1 handle(heffcheck,e^*_1,m:s)$, [@compiler-shallow-wrap-step-eq]),

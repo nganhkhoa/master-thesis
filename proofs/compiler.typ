@@ -20,7 +20,7 @@
 #let rel(e) = $accent(#e, tilde)$
 #let treq(a,b) = $"EQ"(#a,#b)$
 
-= Translation #rn("T1") Equivalance
+= Translation #rn("T2") Equivalence
 
 == Overview
 
@@ -806,7 +806,7 @@ $
 #proof(of: <compiler-correctness>)[
   Where $r = v | blame(k,j)$ and $rel(r) = rel(v) | eblame(k)$
 
-  Let $e^* = "untyped"(rn("T1")(e))$.
+  Let $e^* = "untyped"(rn("T2")(e))$.
 
   #derivation((
     ($e^* estep1 e'_1$, [@compiler-wrap-step-eq]),
@@ -1057,11 +1057,11 @@ By case analysis on $e_1 cstep e_2$ with respect to $treq(e_1,e'_1)$.
 
       #derivation((
         ($e_1 = E^+[E^*[check(k,j,falseb,v)]]$, []),
-        ($e'_1 = rel(E)^+[ife(falseb,apply((lambda x. handle(heffcheck,rel(E)^*[x], m: d)),rel(v)),eblame(j))]$, [$treq(e_1,e'_1)$]),
-        ($e'_1 estep1 rel(E)^+[eblame(j)] = e'_2$, "Reduction"),
+        ($e'_1 = rel(E)^+[ife(falseb,apply((lambda x. handle(heffcheck,rel(E)^*[x], m: d)),rel(v)),eblame(k))]$, [$treq(e_1,e'_1)$]),
+        ($e'_1 estep1 rel(E)^+[eblame(k)] = e'_2$, "Reduction"),
         ($e_2 = E^+[E^*[blame(k,j)]]$, "Source reduction"),
-        ($rel(E)^+[eblame(j)] estep eblame(j)$, rn("Step-E-Error")),
-        ($blame(k,j) ~ eblame(j)$, "Relation"),
+        ($rel(E)^+[eblame(k)] estep eblame(k)$, rn("Step-E-Error")),
+        ($blame(k,j) ~ eblame(k)$, "Relation"),
         ($treq(e_2,e'_2)$, "Definition"),
       ))
 
