@@ -18,13 +18,26 @@
 #let lemma = appendix-lemma
 #let corollary = mathblock(blocktitle: "Corollary", counter: mathcounter, numbering: "1.1")
 
-= Compiler <chapter-compiler>
+= Translating #langc to #lange <chapter-compiler>
 
 This chapter discusses three translations from #langc to #lange, and their theorems. Because #langc only provides a contract system with function and dependent contracts. Other contract systems are explored as extensions.
 
+The main idea for the translations orignates from "contract checking as side-effects". Following the semantics of #langc, or software contracts in general, a contract checking happens at flat contracts, where contract predicates are run. Therefore flat contract checking is "equivalent" to performing a contract checking effect. Function contracts and dependent contracts can be decomposed into monitors of their domain and range, recursively up until they are flat contracts. Decomposing contracts is defined as:
+
+$
+mon(k,l,j,kappa_1 -> kappa_2,e) &eq.delta apply((lambda f. lambda x. mon(k,l,j,kappa_2, apply(f, mon(l,k,j,kappa_1,x)))), e) \
+mon(k,l,j,dep(kappa_1, lambda y. kappa_2),e) &eq.delta apply((lambda f. lambda x. mon(k,l,j,kappa_2[y:=mon(l,j,j,kappa_1,x)], apply(f, mon(l,k,j,kappa_1,x)))), e) \
+$
+
+Decomposing contracts follows the semantics of contracts as defined by @rober2002icfp. Function contracts wrap monitor around their arguments, and monitor around the result of the function. Similarly for dependent contract, except the range contract is updated to use a monitor version of their argument. The process is recursive, until contracts are are flat contracts, which becomes an effect invocation.
+
+Let's define contract checking effect $heffcheck$ with a single operation $effcheck$. The program after contracts decomposition, consists of only flat contracts. And because flat contracts becomes effect invocation, the only question left is handler placement. The simplest design is to place handlers where effect invokes. This is our first translation.
+
 == Translation #T1 - In-Place Handlers
 
-We consider contract checkings similarly to side-effects. It immediately gives rise to an idea: monitor of flat contracts becomes effect invocation. If a handler is placed at the invocation site, the effect is resolved. For function contracts, dependent contracts, they are compiled recursively until flat contract. We define the contract checking effect as $heffcheck$ with an operation $effcheck$. The signature for $effcheck$ is defined in $Sigma$ as follows:
+This section describes the first translation, #T1. The translation first decompose monitors of function and dependent contracts to monitors of flat contracts. Then monitors of flat contracts are converted into a handler over a contract checking effect invocation. This section starts out discussing the effect signature, the handler design. Then the definition of an in-place compiler is given, alongside with its theorem. Finally, the translation rule, and its theorem.
+
+The signature for $effcheck$ is defined in $Sigma$ as:
 
 $
 effcheck : forall alpha. tuple(blab, tuple(teff(alpha,mteff,boolt),alpha)) -> alpha in Sigma(heffcheck)
