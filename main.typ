@@ -10,7 +10,7 @@
 #import "utils.typ": load-bib
 
 #show: nuthesis.with(
-  title: "Contract Checking as Effects",
+  title: "An Exploration of Contract Checking as Effects",
   author: "Anh Khoa Nguyen",
   degree: "Master of Science",
   field: "Computer Science",
@@ -34,16 +34,16 @@
 
   //   Although I did my thesis on programming language theory, I rarely set foot in their lab. However, I managed to connect and discuss ideas with Paul Zhang, Nathaniel Hejduk, and Nick. I regret that we almost never discussed anything technical, or theoretical outside class settings.
 
-  //   Đăng (Midas), 
+  //   Đăng (Midas),
   // ],
 
-  preface: [
-    This is the preface (optional).
-  ],
+  // preface: [
+  //   This is the preface (optional).
+  // ],
 
-  dedication: [
-    This is the dedication (optional).
-  ]
+  // dedication: [
+  //   This is the dedication (optional).
+  // ]
 )
 
 // ==========================================
@@ -53,7 +53,9 @@
 #include "contents/intro.typ"
 #include "contents/backgrounds.typ"
 #include "contents/compiler.typ"
+#include "contents/redex.typ"
 #include "contents/implementation.typ"
+#include "contents/implementation-extension.typ"
 #include "contents/conclusion.typ"
 
 // ==========================================
