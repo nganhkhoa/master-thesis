@@ -58,7 +58,7 @@ Figure @type-conversion shows the type conversion operator $tc(dot.op)$ during c
 == Compiler Type Preservation
 
 
-#proof(of: <compiler-type-ts-preservation>)[
+#proof(of: <compiler-type-ts>)[
 
 By induction on structure of $compile(type(Gamma,e,tau),e')$.
 
@@ -171,7 +171,7 @@ By induction on structure of $compile(type(Gamma,e,tau),e')$.
 ]
 
 #proof(of: <compiler-type-ts-in-place>)[
-  Similarly to @compiler-type-ts-preservation, except that it does not need type conversion, and adapts for flat contract. The signature for $heffcheck$ removes the effect annotation because every flat contract has its own handler.
+  Similarly to @compiler-type-ts, except that it does not need type conversion, and adapts for flat contract. The signature for $heffcheck$ removes the effect annotation because every flat contract has its own handler.
 
 $
 Sigma(heffcheck) = {effcheck : forall alpha. tuple(blab, tuple(alpha -> boolt, alpha)) -> alpha}
@@ -217,7 +217,7 @@ $
 
 == Translation #rn("T1") Type Equivalence
 
-#proof(of: <compiler-type-ts-effect-safety-local>)[
+#proof(of: <t1-type-preservation>)[
 
   #derivation((
     ($type(dot.op, e', tau)$, [@compiler-type-ts-in-place]),
@@ -235,9 +235,9 @@ $
 
 Note that $h_w$ signature matches $Sigma(heffcheck)$ if we replace $alpha$ with $beta$.
 
-#proof(of: <compiler-type-ts-effect-safety>)[
+#proof(of: <t2-type-preservation>)[
   #derivation((
-    ($type(dot.op,e',tc(tau),eff: hc)$, [@compiler-type-ts-preservation]),
+    ($type(dot.op,e',tc(tau),eff: hc)$, [@compiler-type-ts]),
     ($type(dot.op, lambda \_ : unit. e', teff(unit,hc,tc(tau)), type: "val")$, rn("T-E-Abs")),
     ($type(dot.op, wrapd [tc(tau)], teff((teff(unit,hc,tc(tau))),mteff,tc(tau)), eff: mteff)$, [@compiler-type-ts-wrap, #rn("T-E-Tapp")]),
     ($type(dot.op, wrap(tc(tau),e',d), tc(tau), eff: mteff)$, rn("T-E-App")),
@@ -287,9 +287,9 @@ $
 
 Note that $h_w$ signature matches $Sigma(heffcheck)$ if we replace $alpha$ with $beta$.
 
-#proof(of: <compiler-type-ts-effect-safety-shallow>)[
+#proof(of: <t3-type-safety>)[
   #derivation((
-    ($type(dot.op,e',tc(tau),eff: hc)$, [@compiler-type-ts-preservation]),
+    ($type(dot.op,e',tc(tau),eff: hc)$, [@compiler-type-ts]),
     ($type(dot.op, lambda \_ : unit. e', teff(unit,hc,tc(tau)), type: "val")$, rn("T-E-Abs")),
     ($type(dot.op, wraps [tc(tau)], teff((teff(unit,hc,tc(tau))),mteff,tc(tau)), eff: mteff)$, [@compiler-type-ts-wrap-shallow, #rn("T-E-Tapp")]),
     ($type(dot.op, wrap(tc(tau),e',s), tc(tau), eff: mteff)$, rn("T-E-App")),

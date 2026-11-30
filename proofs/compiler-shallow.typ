@@ -514,7 +514,7 @@ treq(e,e') = cases(
 )
 $
 
-#proof(of: <compiler-shallow-correctness>)[
+#proof(of: <t3-observable-semantics-equivalence>)[
   Where $r = v | blame(k,j)$ and $rel(r) = rel(v) | eblame(k)$
 
   Let $e^* = "untyped"(rn("T3")(e))$.

@@ -331,7 +331,7 @@ treq(e,e') = cases(
 $
 
 
-#proof(of: <compiler-local-correctness>)[
+#proof(of: <t1-observable-semantics-equivalence>)[
   Where $r = v | blame(k,j)$ and $rel(r) = rel(v) | eblame(k)$
 
   #derivation((

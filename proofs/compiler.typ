@@ -803,7 +803,7 @@ treq(e,e') = cases(
 $
 
 
-#proof(of: <compiler-correctness>)[
+#proof(of: <t2-observable-semantics-equivalence>)[
   Where $r = v | blame(k,j)$ and $rel(r) = rel(v) | eblame(k)$
 
   Let $e^* = "untyped"(rn("T2")(e))$.
