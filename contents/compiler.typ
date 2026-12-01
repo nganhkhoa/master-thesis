@@ -20,7 +20,7 @@
 
 = Translating #langc to #lange <chapter-compiler>
 
-This chapter discusses three translations from #langc to #lange, and their theorems. Each translation follow the same idea: monitor of flat contracts become effect invocation, where function contracts and dependent contracts are "decomposed", as in:
+This chapter presents three translations from #langc to #lange and their correctness theorems. Each translation turns flat contract checks into effect invocations, while decomposing function and dependent contracts into monitors on arguments and results. Representing checks as effects separates the point where a check is requested from the handler that carries it out. This separation is motivated in part by runtime verification, where a monitor can intercept events from a running program and enforce a checking policy; similarly, a centralized effect handler can intercept contract-checking requests from multiple program locations. The translations differ in where they place these handlers. Function and dependent contracts are decomposed as follows:
 
 $
 mon(k,l,j,kappa_1 -> kappa_2,e) &eq.delta apply((lambda f. lambda x. mon(k,l,j,kappa_2, apply(f, mon(l,k,j,kappa_1,x)))), e) \
@@ -162,13 +162,9 @@ $
 
 === No-Handler Compiler
 
-Translation #T1 proves the existence of a translation from #langc to #lange. However, this translation is "obvious" and we have yet to learn anything about effect handlers and contracts. As observed, all handlers have the same shape, we wonder if there is a single centralized handler that can intercept all contract checks. Separating handlers from their place breaks the structural correspondence ... 
+Translation #T1 establishes a direct correspondence between contract monitors and in-place handlers, but each flat check installs its own handler. Since these handlers have the same structure, we can ask whether contract checks can instead be intercepted by a single, centralized handler. This question is loosely motivated by runtime verification, where a monitoring component observes events from a running program and applies a checking policy. Handler placement may also affect performance, for example by changing how often handlers are installed or reinstated, so exploring alternative designs is worthwhile. Moving the handler away from each check, however, weakens the direct structural correspondence between a source monitor and its translation and requires care to preserve the behavior of checks. As a step toward studying centralized handling, we first define a compiler that emits contract-checking effects without installing handlers.
 
-Make the connection looser.
-
-structural correspondence.
-
-To do this, we define another type-directed compiler judgement $compile(type(Gamma,e,tau),e')$ reads "under context $Gamma$ expression $e in langc$ derives type $tau$ and compiles into $e' in lange$ without installing handler". We refer to this compiler as "no-handler compiler". Flat contract compilation rule is adjusted from the in-place compiler to remove the handler installation as in #rn("Compile-NoH-Flat"). Rules #rn("Compile-NoH-Func") and #rn("Compile-NoH-Dep") both mirror the in-place compiler. Because this compiler produces extra effect. The compiled output can only be type-able if it declares effects $effs(heffcheck)$ into lambdas as in #rn("Compile-NoH-Lambda"). This is a lazy effort compilation, but typing in #lange allows.
+We define another type-directed compiler judgement $compile(type(Gamma,e,tau),e')$ reads "under context $Gamma$ expression $e in langc$ derives type $tau$ and compiles into $e' in lange$ without installing handler". We refer to this compiler as "no-handler compiler". Flat contract compilation rule is adjusted from the in-place compiler to remove the handler installation as in #rn("Compile-NoH-Flat"). Rules #rn("Compile-NoH-Func") and #rn("Compile-NoH-Dep") both mirror the in-place compiler. Because this compiler produces extra effect. The compiled output can only be type-able if it declares effects $effs(heffcheck)$ into lambdas as in #rn("Compile-NoH-Lambda"). This is a lazy effort compilation, but typing in #lange allows.
 
 Types from #langc moves into #lange must be modified. Because lambdas are added with effects, $effs(heffcheck)$, it is required that some function types are also added the effects. Finding the correct function type that required changing during compilation is hard, therefore the compiler performs type conversion for every type migration. The type conversion is defined using operator $dot^*$ over types $tau in langc$ that converts into $tau in lange$. The operator is also used for context $Gamma$ as well, where every bindings' types are converted. In short this is a recursive function over types, where $(tau_1 -> tau_2)^* eq.delta teff(tau_1^*,effs(heffcheck),tau_2^*)$ is the only important rule adding functions with effects $effs(heffcheck)$. The full type conversion rules are defined in @type-conversion.
 

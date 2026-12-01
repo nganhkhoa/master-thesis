@@ -24,7 +24,7 @@ $
 ... &= ... \
 $
 
-The typing judgement $type(Gamma,e,tau)$ is read as "under environment $Gamma$ expression $e$ has type $tau$". Typing a program starts with an empty context $type(dot,e,tau)$. The context is an _unordered list_ of bindings from variable to its type, $x : tau$. The typing judgement is defined with weakening, if $type(Gamma,e,tau)$ then $type(Gamma\,x:tau',e,tau)$ for $x in.not "fv"(e)$. The rules are standard type derivation and is defined in @base-type-rules.
+The typing judgement $type(Gamma,e,tau)$ is read as "under context $Gamma$ expression $e$ has type $tau$". Typing a program starts with an empty context $type(dot,e,tau)$. The context is an _unordered list_ of bindings from variable to its type, $x : tau$. The typing judgement is defined with weakening, if $type(Gamma,e,tau)$ then $type(Gamma\,x:tau',e,tau)$ for $x in.not "fv"(e)$. The rules are standard type derivation and is defined in @base-type-rules.
 
 The semantics of #langb follows the call-by-value with evaluation context defined as left-to-right evaluation. Reduction $e_1 stepx e_2$ is defined for redexes, and the whole program steps by $e_1 step e_2$. The reduction $e_1 step1 e_2$ is the reflexive transitive closure of $e_1 step e_2$.
 
