@@ -15,40 +15,107 @@
 
 = Executable Formal Models in Redex <chapter-redex>
 
-We model three languages: #langb, #langc, #lange, and two compiler variants, one using in-place handlers and the other using a whole-program handler. To model the compiler, we create a Redex union language of #langc and #lange, and define a judgement `(compile C:Γ C:x C:τ E:x)` where `C:` belongs to #langc and `E:` belongs to #lange, and the input output model is `(compile I I O O)`. The interesting compilation rules are displayed in @redex-compiler-non-local. @redex-compiler-local shows the in-place-handler compiler variant where all rules are kept except for the flat compilation rule accompanied by a handler. The whole-program compiler inserts the contract-checking effect $heffcheck$. This is represented in Redex by defining a `genericeff` and used in terms `lambda`, `perform` in the compilation rules. For the #rn("T2") and #rn("T3") translations, wrappers must be applied. The Redex wrapper for #rn("T2") is in @redex-deep-compiler-wrapper, and the wrapper for #rn("T3") is in @redex-shallow-compiler-wrapper.
+In this chapter, we turn the formal models for the translations into executable Redex models. These Redex models can run tests which consolidate our claim beyonds formal proofs.
+
+First, languages #langb is defined using `(define-language Base [snip])`, and was extended into #langc by `(define-extended-language Contracts Base [snip])`, and #lange by `(define-extended-language Effects Base [snip])`.
+
+
+
+Effects has a effect signature mapping $Sigma$ and is defined by mapping from effect name to list of operation and their signature. Effects and operation are names and effect list $epsilon$ are list of effect names. The language uses effect list, and effect signature mapping, as well as finding operation in a handler. All finding operations are provided as metafunctions, for used in typing judgement or reduction. Effects represents a blame label as a `party` value and a failed check as `(blame e)`. Its checking judgment accepts blame at any expected result type, provided its argument has type `party`. @redex-effect-language lists selective definitions of Effects.
+
+#figure(caption: [Redex Effect language selective definitions])[
+```redex
+(define-extended-language Effects Base
+  (τ ::= ... party ...)
+  (e ::= ... (blame e))
+  (v ::= ... (party p) ...)
+  (p ::= string)
+  (Σ ::= ((effect : (op -> τ) ...) ...))
+  (op ::= variable-not-otherwise-mentioned)
+  (effect ::= variable-not-otherwise-mentioned)
+  (ε ::= (effect ...))
+  ...
+)
+
+
+(define-judgment-form Effects
+  #:mode (⊢ I I I O I)
+  #:contract (⊢ Σ Γ e τ ε)
+
+  [(⊢_check Σ Γ e party ε)
+   ------------------------------ "T-Check-Blame"
+   (⊢_check Σ Γ (blame e) τ ε)]
+
+  ...
+)
+```
+] <redex-effect-language>
+
+
+Next define the type-directed compiler(s). However, Redex judgement can only work with a single language. To work around this, a union language `CompilerLanguage` is defined using `(define-union-language CompilerLanguage (C: Contracts) (E: Effects))`. In `CompilerLanguage`, referencing terms in `Contracts` is possible by prefixing `C:` and referencing terms in `Effects` is possible by prefixing `E:`. The type-directed compiler is defined as a judgement `(compile C:Γ C:x C:τ E:x)` with the mode as `(compile I I O O)`.
+
+```redex
+(define-judgment-form CompilerName
+  #:mode (compile I I O O)
+  #:contract (compile C:Γ C:e C:τ E:e)
+  [snip])
+```
+
+The compiler is modeled following the "homomorphic", or recursive, approach. We show the rules for compiling monitors, which are the focus of this dissertation. In the whole-program compilers, translated function types and lambda annotations include the effect row `(con)`. The annotation `()` on `perform` is the tail of the effect row: the operation's signature supplies its own effect `con`. Following the formal model, the definition of `con` is provided to the effect signature mapping $Sigma$ as:
+
+```racket
+((con : (𝒞 -> (∀ α ((t party (t (α -> (con) bool) α)) -> () α)))))
+```
+
+Here `con` is the effect name and `𝒞` is the operation. The in-place compiler uses the same names and conservatively uses the `(con)` row for translated functions and the handler's outer row. This differs from the pure in-place presentation in the formal model.
+
+The operation payload is `(t (party p) (t predicate value))`, corresponding to a blame label paired with a predicate and its protected value. For the whole-program compilers, the checking signature used by the tests is:
+
+@redex-compiler-non-local lists the monitor rules from the no-handler compiler. The flat rule converts the source party `C:k` to a string, wraps it in a target `party` value, and passes it with the compiled predicate and value to `𝒞`. The function and dependent rules generate fresh variables. The dependent rule substitutes a monitored argument into the range contract.
+
+@redex-compiler-local shows the in-place compiler's flat-monitor rule. It installs a shallow handler directly around the operation. The handler extracts the party, predicate, and value from the payload. Successful check resumes with the value, while a failed check produces `(blame ...)`.
+
+The whole-program translations instead use the deep and shallow wrappers shown in @redex-deep-compiler-wrapper and @redex-shallow-compiler-wrapper, respectively. They are defined closely to the formal model in @chapter-compiler.
 
 #figure(caption: "Compiler for a whole-program handler")[
 ```racket
 [(compile C:Γ C:e_1 (C:τ -> bool) E:e_1)
  (compile C:Γ C:e_2 C:τ E:e_2)
- ------------------------------------------------------- "C-Mon-Flat"
+ (where E:p ,(symbol->string (term C:k)))
+ (where E:τ (translate-type C:τ))
+ ----------------------------------------------------- "C-Mon-Flat"
  (compile C:Γ (mon C:k C:l C:j (flat C:e_1) C:e_2) C:τ
-          ((perform genericeff 𝒞 C:τ) (t E:e_1 E:e_2)))]
+          ((perform () 𝒞 E:τ) (t (party E:p) (t E:e_1 E:e_2))))]
 
 [(compile C:Γ C:e (C:τ_1 -> C:τ_2) E:e_compiled)
- (where (C:x C:x_1) ,(variables-not-in (term (C:Γ C:e)) '(x x_1)))
+ (where (C:x C:x_1) ,(variables-not-in (term (C:Γ C:e C:κ_1 C:κ_2)) '(x x_1)))
+
  (compile C:Γ
-          (λ C:x_1 (C:τ_1 -> C:τ_2) (λ C:x C:τ_1
-              (mon C:k C:l C:j C:κ_2 (C:x_1 (mon C:l C:k C:j C:κ_1 C:x)))))
+          (λ C:x_1 (C:τ_1 -> C:τ_2)
+            (λ C:x C:τ_1
+              (mon C:k C:l C:j C:κ_2
+                   (C:x_1 (mon C:l C:k C:j C:κ_1 C:x)))))
           ((C:τ_1 -> C:τ_2) -> (C:τ_1 -> C:τ_2))
           E:e_4)
- -------------------------------------------------------------------------- "C-Mon-Func"
+
+ --------------------------------------------------------------- "C-Mon-Func"
  (compile C:Γ
           (mon C:k C:l C:j (C:κ_1 -> C:κ_2) C:e)
           (C:τ_1 -> C:τ_2)
           (E:e_4 E:e_compiled))]
 
 [(compile C:Γ C:e (C:τ_1 -> C:τ_2) E:e_compiled)
- (where (C:x C:x_1)
-       ,(variables-not-in (term (C:Γ C:e C:κ_1 C:κ_2 C:x_arg)) '(x x_1)))
+ (where (C:x C:x_1) ,(variables-not-in (term (C:Γ C:e C:κ_1 C:κ_2 C:x_arg)) '(x x_1)))
+ (where C:κ_range
+        (substitute C:κ_2 C:x_arg (mon C:l C:j C:j C:κ_1 C:x)))
  (compile C:Γ
-          (λ C:x_1 (C:τ_1 -> C:τ_2) (λ C:x C:τ_1 ((λ C:x_arg C:τ_1
-                 (mon C:k C:l C:j C:κ_2
-                      (C:x_1 (mon C:l C:k C:j C:κ_1 C:x))))
-               (mon C:l C:j C:j C:κ_1 C:x))))
+          (λ C:x_1 (C:τ_1 -> C:τ_2)
+            (λ C:x C:τ_1
+              (mon C:k C:l C:j C:κ_range
+                   (C:x_1 (mon C:l C:k C:j C:κ_1 C:x)))))
           ((C:τ_1 -> C:τ_2) -> (C:τ_1 -> C:τ_2))
           E:e_4)
- ------------------------------------------------------------------------ "C-Mon-Dep"
+ ----------------------------------------------------------------------- "C-Mon-Dep"
  (compile C:Γ
           (mon C:k C:l C:j (C:κ_1 ->i C:x_arg C:κ_2) C:e)
           (C:τ_1 -> C:τ_2)
@@ -60,31 +127,41 @@ We model three languages: #langb, #langc, #lange, and two compiler variants, one
 ```racket
 [(compile C:Γ C:e_1 (C:τ -> bool) E:e_1)
  (compile C:Γ C:e_2 C:τ E:e_2)
+ (where E:p ,(symbol->string (term C:k)))
+ (where E:τ (translate-type C:τ))
+ (where (E:x_payload E:x_k E:α)
+        ,(variables-not-in (term (C:Γ C:e_1 C:e_2 E:e_1 E:e_2 E:τ))
+                           '(payload k β)))
  ----------------------------------------------------- "C-Mon-Flat"
  (compile C:Γ (mon C:k C:l C:j (flat C:e_1) C:e_2) C:τ
-          ((s-handler (𝒞)
-             ((𝒞
-               (Λ β (λ (𝒞) x β (λ (𝒞) k β
-                 (if ((injl x) (injr x))
-                     (k (injr x))
-                     (error (injl x)))))))))
-           (λ (𝒞) ignored unit
-             ((perform (𝒞) 𝒞 C:τ) (t E:e_1 E:e_2)))))]
+          (s-handle (con)
+            ((𝒞
+              (Λ E:α
+                (λ (con) E:x_payload (t party (t (E:α -> (con) bool) E:α))
+                  (λ (con) E:x_k (E:α -> (con) E:τ)
+                    (if ((injl (injr E:x_payload)) (injr (injr E:x_payload)))
+                        (E:x_k (injr (injr E:x_payload)))
+                        (blame (injl E:x_payload))))))))
+            ((perform () 𝒞 E:τ) (t (party E:p) (t E:e_1 E:e_2)))))]
 ```
 ] <redex-compiler-local>
 
 
 #figure(caption: [Redex #rn("T2") wrapper])[
 ```racket
+(define-term effcheck 𝒞)
+
 (define-term h-check
   ((effcheck
-     (Λ α (λ genericeff x α (λ genericeff k α
-       (if ((w bool) (λ genericeff _ unit ((injl x) (injr x))))
-           (k (injr x))
-           (error (injl x)))))))))
+     (Λ α (λ () x (t party (t (α -> (con) bool) α))
+       (λ () k (α -> () β)
+         (if ((w bool) (λ (con) ignored unit ((injl (injr x)) (injr (injr x)))))
+             (k (injr (injr x)))
+             (blame (injl x)))))))))
 
 (define-term wrap
-  (μ w unit (Λ α (λ genericeff f unit ((d-handler genericeff h-check) f)))))
+  (μ w (∀ β ((unit -> (con) β) -> () β))
+    (Λ β (λ () f (unit -> (con) β) ((d-handler () h-check) f)))))
 ```
 ] <redex-deep-compiler-wrapper>
 

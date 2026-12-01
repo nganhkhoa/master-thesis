@@ -19,17 +19,11 @@
 #let wrapd = $kw("wrap")_d$
 #let wraps = $kw("wrap")_s$
 
-= #langc to #lange Compiler Typesoundness
+= #langc to #lange Translation Type Preservation
 
-== Overview
+== Definitions
 
-The environment that will be used to type check target programs has the following $Sigma$ signature.
-
-$
-Sigma(heffcheck) = {effcheck : forall alpha. tuple(blab, tuple(teff(alpha,hc,boolt), alpha)) -> alpha}
-$
-
-Figure @type-conversion shows the type conversion operator $tc(dot.op)$ during compilation. The rule inserts $heffcheck$ to function types, recursively. Abusing the syntax to environment $Gamma$ where variables' type are converted.
+@type-conversion shows the type conversion operator $tc(dot.op)$ during compilation. The rule inserts $heffcheck$ to function types, recursively. Abusing the syntax to environment $Gamma$ where variables' type are converted.
 
 #figure(
   block(width: 100%)[
@@ -37,7 +31,6 @@ Figure @type-conversion shows the type conversion operator $tc(dot.op)$ during c
     $tc(dot.op) : langc tau -> lange tau$
   ]
 
-  #v(1em)
   #grid(
     columns: (1fr, auto, 1fr),
     column-gutter: 1em,
@@ -49,13 +42,27 @@ Figure @type-conversion shows the type conversion operator $tc(dot.op)$ during c
     [$tc(unit)$], [$=$], [$unit$],
     [$tc(tuple(tau_1,tau_2))$], [$=$], [$tuple(tc(tau_1),tc(tau_2))$],
     [$tc((tau_1 -> tau_2))$], [$=$], [$teff(tc(tau_1),hc,tc(tau_2))$],
+  )
+
+  #v(2em)
+
+  #rect(stroke: 0.5pt, inset: 5pt)[
+    $tc(dot.op) : langc Gamma -> lange Gamma$
+  ]
+  #grid(
+    columns: (1fr, auto, 1fr),
+    column-gutter: 1em,
+    row-gutter: 1.2em,
+    align: (right, left, left),
+
     [$tc((x_1 : tau_1, ..., x_n : tau_n))$], [$=$], [$x_1 : tc(tau_1), ..., x_n : tc(tau_n)$],
   )
+  #v(1em)
   ],
   caption: [Type conversion],
 ) <type-conversion>
 
-== Compiler Type Preservation
+== Compilers Type Preservation
 
 
 #proof(of: <compiler-type-ts>)[
@@ -218,7 +225,6 @@ $
 == Translation #rn("T1") Type Equivalence
 
 #proof(of: <t1-type-preservation>)[
-
   #derivation((
     ($type(dot.op, e', tau)$, [@compiler-type-ts-in-place]),
   ))
@@ -226,7 +232,7 @@ $
 
 == Translation #rn("T2") Type Equivalence
 
-The deep handler wrapper from the compiler equivalence proof removes $heffcheck$ from the effect row. We rewrite the wrapper as follows:
+The deep handler wrapper from the compiler equivalence proof removes $heffcheck$ from the effect row. For reference, here's the wrapper used in #T2:
 
 $
 wrapd = & mu w : forall alpha. teff((teff(unit,hc,alpha)),mteff,alpha). Lambda alpha. lambda f : teff(unit,hc,alpha). apply(handler(h_w, m: d), f) \

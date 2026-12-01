@@ -1,6 +1,6 @@
 #lang racket
 
-;; Characterize conservative (𝒞)-row typing on closed programs, not
+;; Characterize conservative (con)-row typing on closed programs, not
 ;; runtime safety. Source types are synthesized by compile, not by a separate
 ;; source typing judgment. The implementation's 𝒞 operation carries the party and a pair (predicate, value), matching the proof's
 ;; labeled payload.
@@ -9,11 +9,11 @@
          (prefix-in deep: "compiler-local-deep.rkt"))
 
 (define Σ-check
-  (term ((𝒞 : (𝒞 -> (∀ α ((t party (t (α -> (𝒞) bool) α)) -> () α)))))))
+  (term ((con : (𝒞 -> (∀ α ((t party (t (α -> (con) bool) α)) -> () α)))))))
 (define (source-types e)
   (judgment-holds (compiler:compile () ,e C:τ E:e) C:τ))
 (define (target-types e)
-  (judgment-holds (⊢ ,Σ-check () ,e τ (𝒞)) τ))
+  (judgment-holds (⊢ ,Σ-check () ,e τ (con)) τ))
 
 (module+ test
   (define cases
@@ -24,7 +24,7 @@
     (list (term (t 1 true)) (term (t num bool)) (list (term (t num bool))))
     (list (term ((λ x num (add x 1)) 2)) (term num) (list (term num)))
     (list (term (λ x num (add x 1))) (term (num -> num))
-          (list (term (num -> (𝒞) num))))
+          (list (term (num -> (con) num))))
     ;; Passing and failing checks are both statically well typed.
     (list (term (mon k l j (flat (λ x num (pos? x))) 7)) (term num) (list (term num)))
     (list (term (mon k l j (flat (λ x num (pos? x))) -1)) (term num) (list (term num)))
@@ -33,7 +33,7 @@
           (term (t num bool)) (list (term (t num bool))))
 ))
   ;; The shared checker currently rejects these nested generated frames.
-  ;; T-{S,D}-Handle checks the body under (𝒞 𝒞); recursive handler
+  ;; T-{S,D}-Handle checks the body under (con con); recursive handler
   ;; checking is syntactically sensitive to that duplicate row.  These are
   ;; expected checker failures, not evidence that the translations typecheck.
   (define nested-checker-failures
@@ -47,7 +47,7 @@
                       (λ b bool (if b 0 1))) false)) (term num) (list (term num)))
     (list (term (mon k l j ((flat (λ n num (pos? n))) ->
                             (flat (λ b bool b)))
-                     (λ n num (gt n 0)))) (term (num -> bool)) (list (term (num -> (𝒞) bool))))
+                     (λ n num (gt n 0)))) (term (num -> bool)) (list (term (num -> (con) bool))))
     ;; Dependent ranges actually refer to their checked arguments; the last
     ;; example uses that argument twice and checks an applied monitor.
     (list (term ((mon k l j ((flat (λ x num (pos? x))) ->i y
@@ -58,7 +58,7 @@
                       (λ x num (mul x 2))) 4)) (term num) (list (term num)))
     (list (term (mon k l j ((flat (λ b bool true)) ->i b
                             (flat (λ r bool (or b r))))
-                     (λ b bool b))) (term (bool -> bool)) (list (term (bool -> (𝒞) bool))))
+                     (λ b bool b))) (term (bool -> bool)) (list (term (bool -> (con) bool))))
     ;; A nested monitor in the payload value, not only function contracts.
     (list (term (mon outer peer site (flat (λ x num true))
                      (mon inner peer site (flat (λ x num true)) 7)))

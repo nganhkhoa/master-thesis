@@ -162,7 +162,7 @@ $
 
 === No-Handler Compiler
 
-Translation #T1 produces handlers across the program. At the time of writing, there is no single agreed upon handlers placement, and performances vary across different implementations. It may benefit if we can place handler(s) over the whole program.
+Translation #T1 proves the existence of a translation from #langc to #lange. However, this translation is "obvious" and we have yet to learn anything about effect handlers and contracts. As observed, all handlers have the same shape, we wonder if there is a single centralized handler that can intercept all contract checks. Separating handlers from their place breaks the structural correspondence ... 
 
 Make the connection looser.
 

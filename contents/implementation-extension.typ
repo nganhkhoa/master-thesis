@@ -15,9 +15,15 @@
 
 = An Extension to the OCaml Implementation
 
+In this chapter we extend the OCaml contract system described in the previous chapter. The extension includes contracts for boxes and vectors, a contract system supporting contract states, a contract system for disabling contract checking, and contracts for effects. All extension are added either by providing new attribute(s) and adapt the rewritter, or by providing new abstraction(s) in the library `Conteff_lib`.
+
 == Boxes and Vectors Contracts
 
-Our library provide two types `Box` and `Vector` that is native to our contract system. Users can write contracts on these types. Internally, they are represented as OCaml records of functions. A box is a record with two functions get and set as in @ocaml-box, and is created using `Box.create`. Users _should_ only use the box by its interface `Box.get` and `Box.set`. Because these are functions, a box contract `[%mon box contract]` attribute applies the functional contracts on the record's functions. Similarly for vectors, their records have three functions `length,get,set` as in @ocaml-vector and created by `Vector.create`, using a default value, or `Vector.of_list`, using a list as initializer. The interface is the three functions `Vector.length,Vector.get,Vector.set`. The vector contract `[%mon vector contract]` attribute applies the functional contracts on the record's functions.
+The first addition to the current contract system is to provide contracts for boxes or vectors. Usually the correct way to provide contracts for boxes and vectors is to use chaperones as described by @strickland2012chaperones. Chaperone creates an opaque wrapper over the object, so every get set operators go through the chaperone. Chaperone must be implemented as a primitive object in the language. Therefore, OCaml cannot support chaperone. To get around this while delivering contract support for boxes and vectors, `Conteff_lib` provides types for boxes `Box` and vectors `Vector` as OCaml records. Record is a primitive type in OCaml that abstract multiple items (values or functions or even modules) into a single object. This object has dot notation to obtain or modify a single item.
+
+Provided `Box` and `Vector` are OCaml records of functions and contracts are attached to the functions. `Box` is a record with two functions `get` and `set` as in @ocaml-box. It is created using `Box.create` with an initial value. Users can use the box by the interface provided by `Conteff_lib`, through `Box.get` and `Box.set`. A box contract can be placed on a box using the attribute `[%mon box contract]`. Rewritter rewrote the expression to unpacks the functions, places the contracts onto the function, and packs it to a box record again. `Vector` is a record with three functions `length,get,set` as in @ocaml-vector and is created by `Vector.create`, using a default value, or `Vector.of_list`, using a list elements as initial values. The interface provided by `Conteff_lib` includes `Vector.length,Vector.get,Vector.set`. Similarly to box contracts, a vector contract attribute is `[%mon vector contract]`, and rewritter unpacks, places contracts and packs again to impose contracts.
+
+Because `Box` and `Vector` are records and not opaque wrappers like chaperones, they have some problems. First, unpacking and packing them eventually lose equality. Same box item `b1` and `b2`, lose equality if one of them is imposed with a contract. Secondly, records are not transparent. Record can be opened by the users and inspect the values inside, or replacing the functions inside.
 
 #figure(caption: [OCaml Box])[
 ```ocaml
@@ -61,14 +67,21 @@ Vector.set v 2 (-4))
 ] <ocaml-vector-contract>
 
 
-== States encoding contracts
+== States Contracts
 
-// Our OCaml model also implement contract states, which we briefly introduced in @compiler-formal-states.
+The current contract system can be extended to provide contract states by a global handler controlling states. Previously mentioned in @chapter-effects, effect handlers can encode states using two effects, one for get and one for set, both function handlers return a function accepting the state. OCaml effect handlers can provide states similarly. Under that premise, two new attributes are provided: `%%contract_states` to define contract states as variables, and `%contract_main_states` adding states over `%contract_main`.
 
-For this to work, we provide attributes to declare contract states, `%%contract_states`; and a wrapper attribute with states initialization, `%contract_main_states`. Declaring contract states are a series of let binding expressions, with their names, types and initial value. For each state declaration, the rewritter automatically generate two new effects, `%contract_get_*` and `%contract_set_*`. When writing the contracts, users can use these attributes to obtain or modify the states. Due to the limitation of OCaml rewritter, these states are only available when the whole program is in a single file if using `%contract_main_states`. Otherwise, users can manually write the wrapper to provide all possible states.
+States are defined using let bindings, each with the name of the state, and their initial value and type. For example, @ocaml-contract-state-declare declares two state variables `a` and `b`. Each state defined is generated with two new effects for get and set, accessible through attributes `%contract_get_*` and `%contract_set_*` respectively with `*` as the variable name. Following the example, `%contract_get_a` and `%contract_set_a` are attributes to get and set the state variable `a`.
 
+#figure(caption: [OCaml contract state declaration])[
+```ocaml
+[%%contract_states
+let a : bool = false
+let b : bool = false ]
+```
+] <ocaml-contract-state-declare>
 
-Because states are controlled using effects, and the macro system does not decouple contract effects from main program effects, users can call these effects. Technically, our rewritter can try to limit the usage of these `%contract_get_*,%contract_set_*` attributes to contract checking code if we can identify contract checking code. However, since contracts can be an identifier of some function, we find that distinction undesirable.
+Using `%contract_main_states` attribute at the program entry point function installs a handler with effects for defined states and initialized using the initial value as defined in `%%contract_states`. Limiting by the rewritter ability, our implementation requires states declaration `%%contract_states` and state installation `%contract_main_states` in the same file.
 
 @ocaml-example-contract-states illustrates a simple example where a state is used to record inputs to the same function. Line 1 defines the contract state `previous` using `[%%contract_states]`. The rewritter takes the state definition and uses it to initialize the states in handler invocation at line 9 with `%contract_main_states`. Lines 2-7 define the contract code function `nondecreasing`. The contract function gets the state using `[%contract_get_previous]`, then checks it against the contract's input, if the input increases then sets the state using `[%contract_set_previous]` and returns true; otherwise returns false. Line 8 defines a function protected with a function contract having a domain contract as `nondecreasing`, ensuring the input to the function between each sequential calls is strictly increasing.
 
@@ -93,11 +106,11 @@ let () = [%contract_main_states]
 
 == Effectful Contracts
 
-We implemented Main-Effect Contracts using the attribute
+Following the work of @cameron2024effectful, we are able to adapt their contracts for effects, Main-Effect Contracts, into our contract system. The attribute to specify a contract for effect is `[@effect_contract EffectName (domain |> codomain)]`. This attribute states that it captures effect `EffectName`, checks the effect input against `domain` predicate and checks the effect result with `codomain` predicate.
 
-`[@effect_contract EffectName (domain |> codomain)]`.
+Effect contract installs a handler intercepting the effect. Because only the closest handler is responsible for the effect, re-invoking the effect triggers the handler for the same handler installed above. This allows effect intercepting and is the idea to the contracts for effect. Multiple effect contract nesting is supported. The idea is to keep re-invoking the same effect (with its input) until the real effect handler is reached. The order of contract execution is: domain contracts execute from inner to outer, codomain contracts execute from outer to inner.
 
-This is expanded into a handler capturing the effect `EffectName`, checking the domain contract, executing the effect again, and on effect returns, checking the codomain contract. This attribute is attached to a value $e$, which the rewritter converts into a _thunk_ `fun () -> e` and applies it to the handler. Upon running if the value executes a the captured effect, then it will be caught by the contract-installed-handler first.
+The contract used for effect input and effect output can also be function, through wrapping with lambdas. Values flowing into the effect is protected under the domain contract, and values flowing out of the effect is protected under the codomain contract.
 
 @ocaml-example-contract-effect illustrates a simple example. Line 1 defines the effect `Identity`, with its handler in lines 2-9. Line 12 defines a function that is protected under an Main-Effect Contract. The effect invocation must satisfies the input contract `input_in_range` and `output_in_range`. These ranges have a misalignment to demonstrate cases where the effect's input failure, and effect's output failure.
 

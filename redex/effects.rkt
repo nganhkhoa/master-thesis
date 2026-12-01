@@ -156,13 +156,6 @@
    ,(equal? (sort (remove-duplicates (term (effect_1 ...))) symbol<?)
             (sort (remove-duplicates (term (effect_2 ...))) symbol<?))])
 
-;; An expression may run in an ambient row containing additional effects.
-(define-metafunction Effects
-  effects-subset? : ε ε -> boolean
-  [(effects-subset? (effect_1 ...) (effect_2 ...))
-   ,(andmap (lambda (label) (if (member label (term (effect_2 ...))) #t #f))
-            (term (effect_1 ...)))])
-
 (define-metafunction Effects
   types-equiv? : τ τ -> boolean
 
@@ -336,7 +329,8 @@
 
   [(⊢ Σ Γ e_1 (τ_1 -> ε_0 τ_2) ε)
    (⊢_check Σ Γ e_2 τ_1 ε)
-   (side-condition ,(term (effects-subset? ε_0 ε)))
+   ;; The latent and ambient rows agree extensionally, as in T-E-App.
+   (side-condition ,(term (same-effects? ε_0 ε)))
    ---------------------------- "T-E-App"
    (⊢ Σ Γ (e_1 e_2) τ_2 ε)]
 
@@ -594,6 +588,13 @@
 
   ;; Deep resumes eliminate the handled effect; shallow resumes retain it.
   (define-term Σ-ping ((ping-eff : (ping -> (∀ α (num -> () num))))))
+  ;; Applications require equal rows, but row order and duplicates do not matter.
+  (check-true (judgment-holds (⊢ Σ-ping () ((λ () x num x) 1) num ())))
+  (check-false (judgment-holds (⊢ Σ-ping () ((λ () x num x) 1) num (ping-eff))))
+  (check-false (judgment-holds (⊢ Σ-ping () ((perform () ping num) 1) num ())))
+  (check-true (judgment-holds (⊢ Σ-ping () ((perform () ping num) 1) num (ping-eff))))
+  (check-true (judgment-holds
+    (⊢ Σ-ping () ((λ (ping-eff other) x num x) 1) num (other ping-eff ping-eff))))
   (define-term ping-deep
     ((ping (Λ α (λ () x num (λ () k (num -> () num) (k x)))))))
   (define-term ping-shallow

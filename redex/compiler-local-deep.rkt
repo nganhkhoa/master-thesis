@@ -20,13 +20,13 @@
   lookup : C:Γ C:x -> C:τ
   [(lookup ((C:x_1 C:τ_1) ... (C:x C:τ) (C:x_2 C:τ_2) ...) C:x) C:τ])
 
-;; Use the conservative 𝒞 row throughout: a shallow resumption retains 𝒞,
+;; Use the conservative con row throughout: a shallow resumption retains con,
 ;; so both modalities need this outer row for identical, typable clauses.
 ;; Translate annotations recursively.
 (define-metafunction CompilerLocalDeep
   translate-type : C:τ -> E:τ
   [(translate-type (C:τ_1 -> C:τ_2))
-   ((translate-type C:τ_1) -> (𝒞) (translate-type C:τ_2))]
+   ((translate-type C:τ_1) -> (con) (translate-type C:τ_2))]
   [(translate-type (t C:τ_1 C:τ_2))
    (t (translate-type C:τ_1) (translate-type C:τ_2))]
   [(translate-type (ref C:τ)) (ref (translate-type C:τ))]
@@ -79,7 +79,7 @@
    (where E:x ,(term C:x))
    (where E:τ_1 (translate-type C:τ_1))
    ------------------------------------------------------------------------ "C-Lambda"
-   (compile C:Γ (λ C:x C:τ_1 C:e) (C:τ_1 -> C:τ_2) (λ (𝒞) E:x E:τ_1 E:e_body))]
+   (compile C:Γ (λ C:x C:τ_1 C:e) (C:τ_1 -> C:τ_2) (λ (con) E:x E:τ_1 E:e_body))]
 
   [(compile C:Γ C:e_1 C:τ_1 E:e_1)
    (compile C:Γ C:e_2 C:τ_2 E:e_2)
@@ -116,7 +116,7 @@
    (where E:p ,(symbol->string (term C:k)))
    (where E:τ (translate-type C:τ))
    ;; The operation clause runs outside the handler.  For shallow handling,
-   ;; its continuation has row (𝒞); giving both modalities that same outer
+   ;; its continuation has row (con); giving both modalities that same outer
    ;; row makes their generated clauses identical (rows are sets).
    ;; Keep the original payload inside the direct handler frame.
    (where (E:x_payload E:x_k E:α)
@@ -124,11 +124,11 @@
                              '(payload k β)))
    ----------------------------------------------------- "C-Mon-Flat"
    (compile C:Γ (mon C:k C:l C:j (flat C:e_1) C:e_2) C:τ
-            (d-handle (𝒞)
+            (d-handle (con)
               ((𝒞
                 (Λ E:α
-                  (λ (𝒞) E:x_payload (t party (t (E:α -> (𝒞) bool) E:α))
-                    (λ (𝒞) E:x_k (E:α -> (𝒞) E:τ)
+                  (λ (con) E:x_payload (t party (t (E:α -> (con) bool) E:α))
+                    (λ (con) E:x_k (E:α -> (con) E:τ)
                       (if ((injl (injr E:x_payload)) (injr (injr E:x_payload)))
                           (E:x_k (injr (injr E:x_payload)))
                           (blame (injl E:x_payload))))))))
@@ -186,7 +186,7 @@
    (compile C:Γ
             (mon C:k C:l C:j (t C:κ_1 C:κ_2) C:e)
             (t C:τ_1 C:τ_2)
-            ((λ (𝒞) C:x E:τ (t E:e_1 E:e_2)) E:e_3))]
+            ((λ (con) C:x E:τ (t E:e_1 E:e_2)) E:e_3))]
 )
 
 (define-metafunction CompilerLocalDeep
@@ -281,7 +281,7 @@
                       (flat (λ x num (mon inner peer site (flat (λ b bool false)) true)))
                       9)) '(blame inner))))
   (define Σ-check
-    (term ((𝒞 : (𝒞 -> (∀ α ((t party (t (α -> (𝒞) bool) α)) -> () α)))))))
+    (term ((con : (𝒞 -> (∀ α ((t party (t (α -> (con) bool) α)) -> () α)))))))
   (for ([case (in-list cases)])
     (match-define (list p expected) case)
     (check-equal? (source-observation p) expected (format "source ~s" p))
@@ -328,12 +328,12 @@
                                  (term (run-compiler ,nested-payload-source))))]
         [mode (in-list '(s-handle d-handle))])
     (match compiled
-      [`(,actual-mode (𝒞) ,_ ((perform () 𝒞 num)
+      [`(,actual-mode (con) ,_ ((perform () 𝒞 num)
                                (t (party "outer") (t ,predicate ,inner))))
        (check-equal? actual-mode mode)
-       (check-true (match predicate [`(λ (𝒞) ,_ num true) #t] [_ #f]))
+       (check-true (match predicate [`(λ (con) ,_ num true) #t] [_ #f]))
        (check-true (match inner
-                     [`(,inner-mode (𝒞) ,_ ((perform () 𝒞 num)
+                     [`(,inner-mode (con) ,_ ((perform () 𝒞 num)
                                              (t (party "inner") (t ,_ 7))))
                       (eq? inner-mode mode)]
                      [_ #f]))]

@@ -67,6 +67,7 @@ Before we define relations that will be used in the simulation proof below. We d
   ]
 
   Abuse of notation: If $(v,v') in R_v$, we write $v attach(~, br: R_v) v'$ or $v ~ v'$. We write $rel(v)$ for any value $rel(v)$ satisfying $v ~ rel(v)$.
+  For simplicity, we omit types in the relations: $v ~ v'$ if there exist $Gamma$ and $tau$ such that $compile(type(Gamma,v,tau),v')$.
 
   #v(1em)
   #grid(
@@ -87,22 +88,20 @@ Before we define relations that will be used in the simulation proof below. We d
     [$tilde$],
     [$N$],
 
-    [$lambda x: tau. e$],
+    [$lambda x. e$],
     [$tilde$],
-    [$lambda x: tau^*. rel(e)$],
+    [$lambda x. rel(e)$],
 
     [$guard(v,kappa_1 -> kappa_2,k,l,j)$],
     [$tilde$],
     [$rel(e)$],
-    [],[],grid.cell(align:left,colspan:1)[$e=lambda x: tau. mon(k,l,j,kappa_2,apply(v,mon(l,k,j,kappa_1,x)))$],
-    // [],[],grid.cell(align:left,colspan:1)[With $type(dot,tau,v)$],
+    [],[],grid.cell(align:left,colspan:1)[$e=lambda x. mon(k,l,j,kappa_2,apply(v,mon(l,k,j,kappa_1,x)))$],
 
     [$guard(v,dep(kappa_1, lambda y. kappa_2),k,l,j)$],
     [$tilde$],
     [$rel(e)$],
-    [],[],grid.cell(align:left,colspan:1)[$e=lambda x: tau. mon(k,l,j,kappa_3,apply(v,mon(l,k,j,kappa_1,x)))$],
+    [],[],grid.cell(align:left,colspan:1)[$e=lambda x. mon(k,l,j,kappa_3,apply(v,mon(l,k,j,kappa_1,x)))$],
     [],[],grid.cell(align:left,colspan:1)[$kappa_3=kappa_2[y:=mon(l,j,j,kappa_1,x)]$],
-    // [],[],grid.cell(align:left,colspan:1)[With $type(dot,tau,v)$],
   )
 ]
 
@@ -112,6 +111,7 @@ Before we define relations that will be used in the simulation proof below. We d
   ]
 
   Abuse of notation: If $(e,e') in R_e$, we write $e attach(~, br: R_e) e'$ or $e ~ e'$. We write $rel(e)$ for any expression $rel(e)$ satisfying $e ~ rel(e)$.
+  Similarly, $e ~ e'$ if there exist $Gamma$ and $tau$ such that $compile(type(Gamma,e,tau),e')$.
 
   #v(1em)
   #grid(

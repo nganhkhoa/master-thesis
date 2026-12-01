@@ -20,13 +20,13 @@
   lookup : C:Γ C:x -> C:τ
   [(lookup ((C:x_1 C:τ_1) ... (C:x C:τ) (C:x_2 C:τ_2) ...) C:x) C:τ])
 
-;; Use the conservative 𝒞 row throughout: a shallow resumption retains 𝒞,
+;; Use the conservative con row throughout: a shallow resumption retains con,
 ;; so both modalities need this outer row for identical, typable clauses.
 ;; Translate annotations recursively.
 (define-metafunction CompilerLocalHandler
   translate-type : C:τ -> E:τ
   [(translate-type (C:τ_1 -> C:τ_2))
-   ((translate-type C:τ_1) -> (𝒞) (translate-type C:τ_2))]
+   ((translate-type C:τ_1) -> (con) (translate-type C:τ_2))]
   [(translate-type (t C:τ_1 C:τ_2))
    (t (translate-type C:τ_1) (translate-type C:τ_2))]
   [(translate-type (ref C:τ)) (ref (translate-type C:τ))]
@@ -79,7 +79,7 @@
    (where E:x ,(term C:x))
    (where E:τ_1 (translate-type C:τ_1))
    ------------------------------------------------------------------------ "C-Lambda"
-   (compile C:Γ (λ C:x C:τ_1 C:e) (C:τ_1 -> C:τ_2) (λ (𝒞) E:x E:τ_1 E:e_body))]
+   (compile C:Γ (λ C:x C:τ_1 C:e) (C:τ_1 -> C:τ_2) (λ (con) E:x E:τ_1 E:e_body))]
 
   [(compile C:Γ C:e_1 C:τ_1 E:e_1)
    (compile C:Γ C:e_2 C:τ_2 E:e_2)
@@ -116,7 +116,7 @@
    (where E:p ,(symbol->string (term C:k)))
    (where E:τ (translate-type C:τ))
    ;; The operation clause runs outside the handler.  For shallow handling,
-   ;; its continuation has row (𝒞); giving both modalities that same outer
+   ;; its continuation has row (con); giving both modalities that same outer
    ;; row makes their generated clauses identical (rows are sets).
    ;; Keep the original payload inside the direct handler frame.
    (where (E:x_payload E:x_k E:α)
@@ -124,11 +124,11 @@
                              '(payload k β)))
    ----------------------------------------------------- "C-Mon-Flat"
    (compile C:Γ (mon C:k C:l C:j (flat C:e_1) C:e_2) C:τ
-            (s-handle (𝒞)
+            (s-handle (con)
               ((𝒞
                 (Λ E:α
-                  (λ (𝒞) E:x_payload (t party (t (E:α -> (𝒞) bool) E:α))
-                    (λ (𝒞) E:x_k (E:α -> (𝒞) E:τ)
+                  (λ (con) E:x_payload (t party (t (E:α -> (con) bool) E:α))
+                    (λ (con) E:x_k (E:α -> (con) E:τ)
                       (if ((injl (injr E:x_payload)) (injr (injr E:x_payload)))
                           (E:x_k (injr (injr E:x_payload)))
                           (blame (injl E:x_payload))))))))
@@ -186,7 +186,7 @@
    (compile C:Γ
             (mon C:k C:l C:j (t C:κ_1 C:κ_2) C:e)
             (t C:τ_1 C:τ_2)
-            ((λ (𝒞) C:x E:τ (t E:e_1 E:e_2)) E:e_3))]
+            ((λ (con) C:x E:τ (t E:e_1 E:e_2)) E:e_3))]
 )
 
 (define-metafunction CompilerLocalHandler
@@ -296,6 +296,34 @@
                     ((flat (λ z num true)) -> (flat (λ r num (gt r y)))))
                    (λ a num (λ b num (add a b)))) 1) -2) num)        ; 24 blame
 
+  ;; A pure local shallow handler cannot resume under the current equal-row
+  ;; typing rules.  Its continuation retains check-eff, but the clause runs
+  ;; in (); T-E-App does not weaken the continuation's latent row.  This is
+  ;; a typing limitation, not a reason to emit an ill-typed pure translation.
+  (define-term Σ-pure-check
+    ((check-eff : (check-op -> (∀ α ((t party (t (α -> () bool) α)) -> () α))))))
+  (define-term pure-resuming-clause
+    ((check-op
+      (Λ β (λ () payload (t party (t (β -> () bool) β))
+             (λ () k (β -> (check-eff) num)
+               (if ((injl (injr payload)) (injr (injr payload)))
+                   (k (injr (injr payload)))
+                   (blame (injl payload)))))))))
+  (define-term pure-discarding-clause
+    ((check-op
+      (Λ β (λ () payload (t party (t (β -> () bool) β))
+             (λ () k (β -> (check-eff) num) 0))))))
+  (check-true (judgment-holds
+    (⊢_ops/mod shallow Σ-pure-check () pure-discarding-clause num check-eff ())))
+  (check-false (judgment-holds
+    (⊢_ops/mod shallow Σ-pure-check () pure-resuming-clause num check-eff ())))
+  ;; Even before the operation, evaluating an ordinary pure application in
+  ;; its handled body fails: that body must be checked at (check-eff).
+  (check-true (judgment-holds
+    (⊢ Σ-pure-check () ((λ () x num x) 7) num ())))
+  (check-false (judgment-holds
+    (⊢ Σ-pure-check () ((λ () x num x) 7) num (check-eff))))
+
   ;; Runtime regression: the local handler resolves both outcomes by itself.
   (check-equal? (compile-and-run/local-handler
                  (term (mon k l j (flat (λ x num true)) 7)))
@@ -306,10 +334,10 @@
 
   ;; Recursive translation covers function, product, and reference annotations.
   (check-equal? (term (translate-type ((t (num -> bool) (ref (bool -> num))) -> (num -> num))))
-                (term ((t (num -> (𝒞) bool) (ref (bool -> (𝒞) num))) -> (𝒞) (num -> (𝒞) num))))
+                (term ((t (num -> (con) bool) (ref (bool -> (con) num))) -> (con) (num -> (con) num))))
   (check-true (alpha-equivalent? CompilerLocalHandler
                                  (term (run-compiler (λ f (num -> bool) f)))
-                                 (term (λ (𝒞) f (num -> (𝒞) bool) f))))
+                                 (term (λ (con) f (num -> (con) bool) f))))
   ;; Names used by the generated handler must not capture free source variables.
   (check-equal? (compile-and-run/local-handler
                  (term ((λ h num (mon k l j (flat (λ payload num (eq payload h))) h)) 7)))
