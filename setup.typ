@@ -5,6 +5,8 @@
   set page(
     paper: "us-letter",
     margin: 1in,
+    // Keep the printed page number at least 3/4 inch below the top edge.
+    header-ascent: 5%,
     numbering: "1",
     number-align: top + right,
   )

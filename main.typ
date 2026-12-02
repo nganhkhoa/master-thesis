@@ -12,15 +12,22 @@
 #import "contents/abstract.typ": abstract
 
 #show: nuthesis.with(
-  title: "An Exploration of Contract Checking as Effects",
+  title: "An Exploration of Contract Checking as Effect",
   author: "Anh Khoa Nguyen",
-  degree: "Master of Science",
+  degree: "MASTER OF SCIENCE",
   field: "Computer Science",
   campus: "EVANSTON, ILLINOIS",
   graduation-month: "December",
   graduation-year: 2026,
 
   abstract: abstract,
+  abbreviations: [
+    AST — Abstract Syntax Tree
+
+    I.H. — Induction Hypothesis
+
+    PCF — Programming Computable Functions
+  ],
 
   // acknowledgements: [
 

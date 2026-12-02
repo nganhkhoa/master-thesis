@@ -45,7 +45,7 @@
     #v(0.5cm)
     #degree\
     #v(1fr)
-    Field of #field\
+    #field\
     #v(1fr)
     By\
     #v(0.5cm)
@@ -64,7 +64,7 @@
   counter(page).update(2)
 
   align(center + horizon)[
-    Copyright by #author #grad-year \
+    © Copyright by #author #grad-year \
     All Rights Reserved
   ]
 
@@ -142,10 +142,12 @@
   }
 
   // --- Table of Contents & Lists ---
-  show outline.entry.where(level: 1): it => {
-    v(1em, weak: true)
-    strong(it)
+  // Space both wrapped lines and consecutive outline entries consistently.
+  show outline.entry: it => {
+    set par(leading: 1.5em)
+    block(below: 1.5em, it)
   }
+  show outline.entry.where(level: 1): it => strong(it)
 
   heading(numbering: none)[Table of Contents]
   outline(title: none, depth: 3, indent: auto)
