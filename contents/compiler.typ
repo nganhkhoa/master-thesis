@@ -37,7 +37,7 @@ Once all three translations are defined, we discussed effectful contract system 
 
 This section describes the first translation, #T1. The translation first decompose monitors of function and dependent contracts to monitors of flat contracts. Then monitors of flat contracts are converted into a handler over a contract checking effect invocation. This section starts out discussing the effect signature, the handler design. Then the definition of an in-place compiler is given, alongside with its theorem. Finally, the translation rule, and its theorem.
 
-A flat monitor is converted into a direct handler around an effect invocation. For the following preliminary illustration, we use a shallow handler (types omitted); the handler function $f$ and the input to the effect $e_3$ are unknown for now. The formal in-place compiler below uses a deep handler.
+A flat monitor is converted into a direct handler around an effect invocation. Below is the idea, with handler mode, handler function, and effect input undefined.
 
 $
 mon(k,l,j,flat(e_1),e_2) "becomes" handle({ effcheck -> f }, apply(perform(effcheck), e_3), m:m)
@@ -55,7 +55,7 @@ $
 mon(k,l,j,flat(e_1),e_2) "becomes" handle(h1, apply(perform(effcheck), tuple(k,tuple(lambda x. apply(e_1,x),e_2))), m:m) \
 $
 
-Here $x$ is fresh. The lambda delays evaluation of the predicate expression $e_1$: the source monitor first evaluates the protected expression $e_2$ to a value, and only then evaluates and applies the predicate. In the call-by-value target, placing $e_1$ directly in the operation argument would instead evaluate it before $e_2$, potentially changing divergence or blame. The lambda is a value, so the operation argument evaluates $e_2$ before the handler applies the delayed predicate. For example, if $e_1 = blame(a,j)$ and $e_2 = blame(b,j)$, the source blames $b$; eagerly evaluating the predicate in the target would incorrectly blame $a$.
+The lambda delays evaluation of the predicate expression $e_1$ to mirror the source semantics. Monitor of flat contract first evaluates the protected expression $e_2$ to a value, and only then evaluates and applies the predicate. In the call-by-value target, placing $e_1$ directly in the operation argument would instead evaluate it before $e_2$, potentially changing blame if it blames on its way computing the predicate function.
 
 Following this setup, we first consider the signature for $effcheck$ in $Sigma$:
 
@@ -72,15 +72,17 @@ $
 
 This handler has only the operation $effcheck$, where it takes in a tuple $tuple(l,tuple(e,v))$ for $l$ the blame label, $e$ the predicate, and $v$ the protected value. Then it runs the if else expression similarly to how monitor for flat contracts is run. Except, the true branch invoke the continuation $k$ to exit the handler and resume execution.
 
-The analysis above takes us closer to the real definition. It still requires some recursion to ensure the whole program is translated, and that rules for function contracts, and dependent contracts must be discussed.
-
-Formally, we introduce a type-directed compiler judgement $compile(type(Gamma,e,tau),e',m:l)$ reads "under context $Gamma$ expression $e in langc$ derives type $tau$ and compiles into $e' in lange$ using an _in-place handler_". We refer to this compiler as the "in-place compiler". Either shallow handler or deep handler can be used, and choosing any of them affects typing but preserves semantics.
+The only piece left is handler semantics. Either shallow handler or deep handler can be used, and choosing any of them affects typing but preserves semantics.
 
 - Using deep handler. Typing rule #rn("T-E-Handle") requires the handler clauses to satisfy #rn("T-E-Ops-Deep"). The typing of the continuation has the "left over" effect not resolved by the handler. Left over effects are empty $mteff$. Then the signature for contract checking effect is $ effcheck : forall alpha. tuple(blab, tuple(teff(alpha,mteff,boolt),alpha)) -> alpha in Sigma(heffcheck)$. At runtime, the captured continuation is $k = lambda x. handle({...},x,m:d)$ because the captured continuation is a hole $square.stroked$. Because the continuation is invoked with a value (call-by-value), $apply(k,v) estepx handle({},v,m:d) estepx v$.
 
 - Using shallow handler. Typing rule #rn("T-E-Handle") requires the handler clauses to satisfy #rn("T-E-Ops-Shallow"). The typing of the continuation has the effect resolved by the handler and "left over" effects. Left over effects are emtpy. Then the signature for contract checking effect is $ effcheck : forall alpha. tuple(blab, tuple(teff(alpha,effs(heffcheck),boolt),alpha)) -> alpha in Sigma(heffcheck)$. At runtime, the captured continuation is $k = lambda x. x$ because the captured continuation is a hole $square.stroked$. The continuation application reduces $apply(k,v) estepx v$.
 
 Choosing deep handler has single advantage over typing, since it adds no extra effect anywhere, but shallow handler takes less reduction steps#footnote("In real world implementation, deep handlers are faster than shallow handler."). Looking ahead, using shallow handlers produces effects across the program, which under our typing system has no efficient way removing them.
+
+The analysis above takes us closer to the real definition. It still requires some recursion to ensure the whole program is translated, and that rules for function contracts, and dependent contracts must be discussed.
+
+Formally, we introduce a type-directed compiler judgement $compile(type(Gamma,e,tau),e',m:l)$ reads "under context $Gamma$ expression $e in langc$ derives type $tau$ and compiles into $e' in lange$ using an _in-place handler_". We refer to this compiler as the "in-place compiler".
 
 We continue to discuss the in-place compiler _using deep handler_ for flat contracts translation. The compiler compiles flat contracts into effect invocation wrapped with the handler #h1 as in #rn("Compile-InPlace-Flat"). The rules for function contracts #rn("Compile-InPlace-Func") and dependent contracts #rn("Compile-InPlace-Dep") decompose the domain and range contracts and apply them again using a lambda, as described previously. The new lambdas are created using new variables. Newly introduced monitors during decomposition follow the indy semantics of @christos2011correct, and swap their labels.
 
@@ -119,7 +121,6 @@ We continue to discuss the in-place compiler _using deep handler_ for flat contr
 ] <compiler-in-place-rules>
 
 Other compilation rules are homomorphic over $e in langc$, and defined by typing judgement of $type(Gamma,e,tau)$ over $e in langc$. Observe closely, this in-place compiler produces no term with effects. The only place where effect occurs is in the result of flat contract compilation, but it is wrapped under a handler in-place resolving the effect.
-
 
 @compiler-type-ts-in-place states that types are preserved after in-place compilation, given $tau_1 -> tau_2 eq.delta teff(tau_1,mteff,tau_2)$. <compiler-type-ts-in-place-closed> extends the theorem for closed program.
 
