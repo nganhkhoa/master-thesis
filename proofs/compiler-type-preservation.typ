@@ -255,10 +255,10 @@ By induction on structure of $compile(type(Gamma,e,tau),e')$.
 == Translation #rn("T1") Type Equivalence
 
 #proof(of: <t1-type-preservation>)[
-  This result cannot yet be concluded from @compiler-type-ts-in-place: as
-  discussed there, the in-place compiler theorem is not established for the
-  stated shallow handler and empty effect. The signature stated here also uses
-  an empty predicate effect rather than the $hc$ required by that compiler.
+  #derivation((
+    ($compile(type(dot,e,tau),e',m:l)$, [#T1]),
+    ($type(dot,e',tau,eff:mteff)$, [@compiler-type-ts-in-place]),
+  ))
 ]
 
 == Translation #rn("T2") Type Equivalence

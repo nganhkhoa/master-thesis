@@ -37,10 +37,10 @@ Once all three translations are defined, we discussed effectful contract system 
 
 This section describes the first translation, #T1. The translation first decompose monitors of function and dependent contracts to monitors of flat contracts. Then monitors of flat contracts are converted into a handler over a contract checking effect invocation. This section starts out discussing the effect signature, the handler design. Then the definition of an in-place compiler is given, alongside with its theorem. Finally, the translation rule, and its theorem.
 
-Monitor of flat contracts will be converted into an effect handler with an effect invocation. We know it has the form below (types omitted), with the handler function $f$ and the input to effect $e_3$ unknown for now.
+A flat monitor is converted into a direct handler around an effect invocation. For the following preliminary illustration, we use a shallow handler (types omitted); the handler function $f$ and the input to the effect $e_3$ are unknown for now. The formal in-place compiler below uses a deep handler.
 
 $
-mon(k,l,j,flat(e_1),e_2) "becomes" apply(handler({ effcheck -> f }, m:s),(lambda \_. apply(perform(effcheck), e_3)))
+mon(k,l,j,flat(e_1),e_2) "becomes" handle({ effcheck -> f }, apply(perform(effcheck), e_3), m:m)
 $
 
 To decide what $f$ and $e_3$ should be, take a look at traditional contracts semantics for monitor of flat contracts:
@@ -52,7 +52,7 @@ $
 The handler function $f$ should have some form closer to the if else expression, that eventually blames the party. The handler only has access to what its given as input $e_3$, and from the semantics, it needs three items: the predicate, the protected value, and the blaming party labels. To pack these three values, tuples can be used. Let the handler be #h1, the conversion looks like the following:
 
 $
-mon(k,l,j,flat(e_1),e_2) "becomes" apply(handler(h1, m:s),(lambda \_. apply(perform(effcheck), tuple(k,tuple(lambda x. apply(e_1,x),e_2))))) \
+mon(k,l,j,flat(e_1),e_2) "becomes" handle(h1, apply(perform(effcheck), tuple(k,tuple(lambda x. apply(e_1,x),e_2))), m:m) \
 $
 
 Here $x$ is fresh. The lambda delays evaluation of the predicate expression $e_1$: the source monitor first evaluates the protected expression $e_2$ to a value, and only then evaluates and applies the predicate. In the call-by-value target, placing $e_1$ directly in the operation argument would instead evaluate it before $e_2$, potentially changing divergence or blame. The lambda is a value, so the operation argument evaluates $e_2$ before the handler applies the delayed predicate. For example, if $e_1 = blame(a,j)$ and $e_2 = blame(b,j)$, the source blames $b$; eagerly evaluating the predicate in the target would incorrectly blame $a$.
@@ -76,11 +76,11 @@ The analysis above takes us closer to the real definition. It still requires som
 
 Formally, we introduce a type-directed compiler judgement $compile(type(Gamma,e,tau),e',m:l)$ reads "under context $Gamma$ expression $e in langc$ derives type $tau$ and compiles into $e' in lange$ using an _in-place handler_". We refer to this compiler as the "in-place compiler". Either shallow handler or deep handler can be used, and choosing any of them affects typing but preserves semantics.
 
-- Using deep handler. Typing rule #rn("T-E-Handler") forces the continuation to be on #rn("T-E-Ops-Deep"). The typing of the continuation has the "left over" effect not resolved by the handler. Left over effects are empty $mteff$. Then the signature for contract checking effect is $ effcheck : forall alpha. tuple(blab, tuple(teff(alpha,mteff,boolt),alpha)) -> alpha in Sigma(heffcheck)$. At runtime, the captured continuation is $k = lambda x. handle({...},x,m:d)$ because the captured continuation is a hole $square.stroked$. Because the continuation is invoked with a value (call-by-value), $apply(k,v) estepx handle({},v,m:d) estepx v$.
+- Using deep handler. Typing rule #rn("T-E-Handle") requires the handler clauses to satisfy #rn("T-E-Ops-Deep"). The typing of the continuation has the "left over" effect not resolved by the handler. Left over effects are empty $mteff$. Then the signature for contract checking effect is $ effcheck : forall alpha. tuple(blab, tuple(teff(alpha,mteff,boolt),alpha)) -> alpha in Sigma(heffcheck)$. At runtime, the captured continuation is $k = lambda x. handle({...},x,m:d)$ because the captured continuation is a hole $square.stroked$. Because the continuation is invoked with a value (call-by-value), $apply(k,v) estepx handle({},v,m:d) estepx v$.
 
-- Using shallow handler. Typing rule #rn("T-E-Handler") forces the continuation to be on #rn("T-E-Ops-Shallow"). The typing of the continuation has the effect resolved by the handler and "left over" effects. Left over effects are emtpy. Then the signature for contract checking effect is $ effcheck : forall alpha. tuple(blab, tuple(teff(alpha,effs(heffcheck),boolt),alpha)) -> alpha in Sigma(heffcheck)$. At runtime, the captured continuation is $k = lambda x. x$ because the captured continuation is a hole $square.stroked$. The continuation application reduces $apply(k,v) estepx v$.
+- Using shallow handler. Typing rule #rn("T-E-Handle") requires the handler clauses to satisfy #rn("T-E-Ops-Shallow"). The typing of the continuation has the effect resolved by the handler and "left over" effects. Left over effects are emtpy. Then the signature for contract checking effect is $ effcheck : forall alpha. tuple(blab, tuple(teff(alpha,effs(heffcheck),boolt),alpha)) -> alpha in Sigma(heffcheck)$. At runtime, the captured continuation is $k = lambda x. x$ because the captured continuation is a hole $square.stroked$. The continuation application reduces $apply(k,v) estepx v$.
 
-Choosing deep handler has single advantage over typing, since it adds no extra effect anywhere, but shallow handler takes less reduction steps#footnote("In real world implementation, deep handlers are faster than shallow handler."). Looking ahead, using shallow handlers produces effects across the program, which under our typing system has no efficient way removing them. One would need a deep handler over the whole compiled expression to remove the latent effect.
+Choosing deep handler has single advantage over typing, since it adds no extra effect anywhere, but shallow handler takes less reduction steps#footnote("In real world implementation, deep handlers are faster than shallow handler."). Looking ahead, using shallow handlers produces effects across the program, which under our typing system has no efficient way removing them.
 
 We continue to discuss the in-place compiler _using deep handler_ for flat contracts translation. The compiler compiles flat contracts into effect invocation wrapped with the handler #h1 as in #rn("Compile-InPlace-Flat"). The rules for function contracts #rn("Compile-InPlace-Func") and dependent contracts #rn("Compile-InPlace-Dep") decompose the domain and range contracts and apply them again using a lambda, as described previously. The new lambdas are created using new variables. Newly introduced monitors during decomposition follow the indy semantics of @christos2011correct, and swap their labels.
 
@@ -93,7 +93,7 @@ We continue to discuss the in-place compiler _using deep handler_ for flat contr
     $x in.not "dom"(Gamma) union "fv"(e_3)$,
     $tau_k = teff(alpha,mteff,tau)$,
     $h1 = {effcheck -> Lambda alpha. lambda tuple(l,tuple(e,v)): tuple(blab,tuple(alpha->boolt,alpha)). lambda k: tau_k. ife(apply(e,v),apply(k,v),eblame(l))}$,
-    $e_5 = apply(handler(h1,m:d), (lambda \_ : unit. apply(perform(effcheck, tau: tau), tuple(k, tuple(lambda x : tau. apply(e_3,x), e_4)))))$,
+    $e_5 = handle(h1, apply(perform(effcheck, tau: tau), tuple(k, tuple(lambda x : tau. apply(e_3,x), e_4))), m:d)$,
     $compile(type(Gamma,mon(k,l,j,flat(e_1),e_2),tau), e_5, m:l)$,
   )),
 
@@ -170,6 +170,10 @@ $
 
   If $rn("T1")(e) = e'$ and $e cstep1 r$, then $e' estep1 rel(r)$.
 ] <t1-observable-semantics-equivalence>
+
+// === Translation #T1s - with shallow handlers
+
+// As previously mentioned, using deep handlers add a few more step for each contract checking effect. However, because the type system is too strict on effect typing, the in-place compiler using shallow handlers adds effect without an easy way of removing them. Therefore, we provide a semantic equivalence proof for this translation and assume the translation is untyped.
 
 === No-Handler Compiler
 

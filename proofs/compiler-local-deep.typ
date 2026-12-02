@@ -29,12 +29,12 @@ Proof for translation #rn("T1") with handlers installed in-place of perform in f
   align: (right,center,left),
   gutter: 1.5em,
 
-  [$heffcheck : lab$],
+  [$Sigma(heffcheck)$],
   [$=$],
   grid.cell(align: left,
     [${effcheck -> forall alpha. tuple(blab, tuple(alpha -> boolt, alpha)) -> alpha}$]),
 
-  [], [$=$],
+  [$h1$], [$=$],
   [${effcheck -> lambda tuple(l,tuple(e,v)). lambda k. ife(apply(e,v),apply(k,v),eblame(l))}$],
   [], grid.cell(colspan: 2, align: right,
     [where $lambda tuple(l,tuple(e,v))$ deconstructs the argument as tuple pattern]),
@@ -42,17 +42,17 @@ Proof for translation #rn("T1") with handlers installed in-place of perform in f
 ]
 
 
-Because the proof has a lot of $handle(heffcheck,e,m:d)$ occurances, we define a shorthand
+For the local handler $h1$ above, we define a shorthand
 
 $
-H(e) eq.delta handle(heffcheck,e,m:d)
+H(e) eq.delta handle(h1,e,m:d)
 $
 
 #line(length: 100%)
 
 == Relations
 
-In the flat-monitor clauses below, $z$ is fresh for the predicate translation, the protected expression, and any substitution being performed; bound variables are alpha-renamed as needed. The eta-expanded predicate is a value, so evaluating the effect argument evaluates the protected expression before evaluating the predicate expression.
+// In the flat-monitor clauses below, $z$ is fresh for the predicate translation, the protected expression, and any substitution being performed. In the dependent clauses, the generated $f$ and $x$ are distinct and fresh for $y$, the contracts, the protected expression or value, and any substitution being performed. Bound variables are alpha-renamed as needed, and substitution is capture-avoiding. The eta-expanded predicate is a value, so evaluating the effect argument evaluates the protected expression before evaluating the predicate expression.
 
 
 Before we define relations that will be used in the simulation proof below. We define:
@@ -277,8 +277,6 @@ If $compile(type(Gamma,e,tau),e', m: l)$ then $e ~ e'$
 
 #proof(of: <compiler-local-compiler-is-relation>)[
 
-By induction on structure of $compile(type(Gamma,e_1,tau),e_2, m: l)$.
-
 - Case #prooftree(rule(
     $compile(type(Gamma,e_3,tau -> boolt), e_5, m: l)$,
     $compile(type(Gamma,e_4,tau), e_6, m: l)$,
@@ -310,11 +308,10 @@ By induction on structure of $compile(type(Gamma,e_1,tau),e_2, m: l)$.
   ))
 
 - Case #prooftree(rule(
+        $f,x in.not "dom"(Gamma) union {y} union "fv"(kappa_1,kappa_2)$,
         $compile(type(Gamma,e_3,tau_1 -> tau_2), e_4, m: l)$,
-        $compile(type(Gamma,
-            lambda f. lambda x. apply((lambda y. mon(k,l,j,kappa_2,apply(f, mon(l,k,j,kappa_1,x)))), mon(l,j,j,kappa_1,x)),
-            (tau_1 -> tau_2) -> (tau_1 -> tau_2)),
-          e_5, m: l)$,
+        $e_w = lambda f. lambda x. mon(k,l,j,kappa_2[y:=mon(l,j,j,kappa_1,x)],apply(f, mon(l,k,j,kappa_1,x)))$,
+        $compile(type(Gamma,e_w,(tau_1 -> tau_2) -> (tau_1 -> tau_2)), e_5, m: l)$,
         $compile(type(Gamma,mon(k,l,j,dep(kappa_1, lambda y. kappa_2),e_3),tau_1 -> tau_2),apply(e_5, e_4), m: l)$,
       ))
 
@@ -322,7 +319,7 @@ By induction on structure of $compile(type(Gamma,e_1,tau),e_2, m: l)$.
   #derivation((
     ($e^*_2 = apply(e^*_5,e^*_4)$,[]),
     ($e_3 ~ e^*_4$, [I.H.]),
-    ($lambda f. lambda x. apply((lambda y. mon(k,l,j,kappa_2,apply(f, mon(l,k,j,kappa_1,x)))), mon(l,j,j,kappa_1,x)) ~ e^*_5$, [I.H.]),
+    ($e_w ~ e^*_5$, [I.H.]),
     ($e_1 ~ e^*_2$, []),
   ))
 
@@ -427,7 +424,7 @@ By case analysis on $e_1 cstep e_2$.
 
   - Case $e_3 = mon(k,l,j,flat(e),v) cstepx check(k,j,apply(e,v),v) = e_4$
 
-    Let $p = lambda z. apply(rel(e),z)$, with $z$ fresh. The operation receives the value $p$ without evaluating $rel(e)$. Once the handler applies $p$ to $rel(v)$, the beta step $apply(p,rel(v)) estep apply(rel(e),rel(v))$ takes place in the same handler scope as the predicate application shown below. The displayed $estep1$ reductions include this beta step; they do not assume that the predicate expression is already a value.
+    // Let $p = lambda z. apply(rel(e),z)$, with $z$ fresh. The operation receives the value $p$ without evaluating $rel(e)$. Once the handler applies $p$ to $rel(v)$, the beta step $apply(p,rel(v)) estep apply(rel(e),rel(v))$ takes place in the same handler scope as the predicate application shown below.
 
     #derivation((
       ($e_1 = E^+[E^*[mon(k,l,j,flat(e),v)]]$, [@compiler-local-context-breakdown]),

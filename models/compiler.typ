@@ -62,7 +62,7 @@
         $compile(type(Gamma,e_2,tau), e_4,m:l)$,
         $x in.not "dom"(Gamma) union "fv"(e_3)$,
         $h1 = {effcheck -> lambda tuple(l,tuple(e,v)). lambda k. ife(apply(e,v),apply(k,v),eblame(l))}$,
-        $e_5 = apply(handler(heffcheck,m:s), (lambda \_ : unit. apply(perform(effcheck, tau: tau^*), tuple(k, tuple(lambda x : tau. apply(e_3,x), e_4)))))$,
+        $e_5 = handle(h1, apply(perform(effcheck, tau: tau), tuple(k, tuple(lambda x : tau. apply(e_3,x), e_4))), m:d)$,
         $compile(type(Gamma,mon(k,l,j,flat(e_1),e_2),tau), e_5, m:l)$,
       )),
     ),
