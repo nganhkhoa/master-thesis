@@ -118,10 +118,10 @@
    ;; The operation clause runs outside the handler.  For shallow handling,
    ;; its continuation has row (con); giving both modalities that same outer
    ;; row makes their generated clauses identical (rows are sets).
-   ;; Keep the original payload inside the direct handler frame.
-   (where (E:x_payload E:x_k E:α)
+   ;; Delay predicate construction until the handler applies it, after the value.
+   (where (E:x_payload E:x_k E:α E:x_pred-arg)
           ,(variables-not-in (term (C:Γ C:e_1 C:e_2 E:e_1 E:e_2 E:τ))
-                             '(payload k β)))
+                             '(payload k β predicate-argument)))
    ----------------------------------------------------- "C-Mon-Flat"
    (compile C:Γ (mon C:k C:l C:j (flat C:e_1) C:e_2) C:τ
             (d-handle (con)
@@ -132,7 +132,7 @@
                       (if ((injl (injr E:x_payload)) (injr (injr E:x_payload)))
                           (E:x_k (injr (injr E:x_payload)))
                           (blame (injl E:x_payload))))))))
-              ((perform () 𝒞 E:τ) (t (party E:p) (t E:e_1 E:e_2)))))]
+              ((perform () 𝒞 E:τ) (t (party E:p) (t (λ (con) E:x_pred-arg E:τ (E:e_1 E:x_pred-arg)) E:e_2)))))]
 
   ;; GUARD-FUNC swaps the domain parties, just like GUARD-DEP.
   [(compile C:Γ C:e (C:τ_1 -> C:τ_2) E:e_compiled)
@@ -320,7 +320,7 @@
   (check-true (contains-symbol? 's-handle shallow-generated))
   (check-false (contains-symbol? 'd-handle shallow-generated))
   (check-false (contains-symbol? 'μ shallow-generated))
-  ;; Assert the literal proof shape, including an unevaluated nested payload.
+  ;; Assert the suspended predicate and an unevaluated nested value payload.
   (define nested-payload-source
     (term (mon outer peer site (flat (λ x num true))
                (mon inner peer site (flat (λ x num true)) 7))))
@@ -331,13 +331,16 @@
       [`(,actual-mode (con) ,_ ((perform () 𝒞 num)
                                (t (party "outer") (t ,predicate ,inner))))
        (check-equal? actual-mode mode)
-       (check-true (match predicate [`(λ (con) ,_ num true) #t] [_ #f]))
+       (check-true (match predicate
+                     [`(λ (con) ,arg num ((λ (con) ,_ num true) ,arg2))
+                      (equal? arg arg2)]
+                     [_ #f]))
        (check-true (match inner
                      [`(,inner-mode (con) ,_ ((perform () 𝒞 num)
                                              (t (party "inner") (t ,_ 7))))
                       (eq? inner-mode mode)]
                      [_ #f]))]
-      [_ (fail-check (format "expected direct handler around original payload: ~s" compiled))]))
+      [_ (fail-check (format "expected direct handler around suspended predicate and value: ~s" compiled))]))
   ;; The conservative row is necessary under the current handler rules.
   (check-equal? (judgment-holds (⊢ ,Σ-check () ,shallow-generated τ ()) τ) '())
   (check-equal? (judgment-holds (⊢ ,Σ-check () ,generated τ ()) τ) '()))

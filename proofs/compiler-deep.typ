@@ -51,6 +51,8 @@ Proof for a compiler from $langc$ to $lange$ using the deep handler, where the c
 
 == Relations
 
+In the flat-monitor clauses below, $z$ is fresh for the predicate translation, the protected expression, and any substitution being performed; bound variables are alpha-renamed as needed. The eta-expanded predicate is a value, so evaluating the effect argument evaluates the protected expression before evaluating the predicate expression.
+
 Before we define relations that will be used in the simulation proof below. We define:
 
   - Context $E^*$ is any context without $check(k,j,e,v)$ in $langc$.
@@ -127,7 +129,7 @@ Before we define relations that will be used in the simulation proof below. We d
 
     [$mon(k,l,j,flat(e_1),e_2)$],
     [$tilde$],
-    [$apply(perform(effcheck), tuple(k,tuple(rel(e)_1,rel(e)_2)))$],
+    [$apply(perform(effcheck), tuple(k,tuple((lambda z. apply(rel(e)_1,z)),rel(e)_2)))$],
 
     [$mon(k,l,j,kappa_1 -> kappa_2,e)$],
     [$tilde$],
@@ -172,7 +174,7 @@ Before we define relations that will be used in the simulation proof below. We d
 
     [$mon(k,l,j,flat(e),E^*)$],
     [$tilde$],
-    [$apply(perform(effcheck),tuple(k,tuple(rel(e),rel(E)^*)))$],
+    [$apply(perform(effcheck),tuple(k,tuple((lambda z. apply(rel(e),z)),rel(E)^*)))$],
 
     [$mon(k,l,j,kappa_1 -> kappa_2,E^*)$],
     [$tilde$],
@@ -251,12 +253,12 @@ By induction on the structure of $E^* ~ E'^*$.
     ($E^*[e] ~ E'^*[e']$, []),
   ))
 
-- Case $mon(k,l,j,flat(e_1),E^*_1) ~ apply(perform(effcheck),tuple(k,tuple(rel(e)_1,rel(E)^*_1)))$
+- Case $mon(k,l,j,flat(e_1),E^*_1) ~ apply(perform(effcheck),tuple(k,tuple((lambda z. apply(rel(e)_1,z)),rel(E)^*_1)))$
 
   #derivation((
     ($E^*_1 ~ rel(E)^*_1$, [Given]),
     ($E^*_1[e] ~ rel(E)^*_1[e']$, [I.H.]),
-    ($mon(k,l,j,flat(e_1),E^*_1[e]) ~ apply(perform(effcheck),tuple(k,tuple(rel(e)_1,rel(E)^*_1[e'])))$, [Relation]),
+    ($mon(k,l,j,flat(e_1),E^*_1[e]) ~ apply(perform(effcheck),tuple(k,tuple((lambda z. apply(rel(e)_1,z)),rel(E)^*_1[e'])))$, [Relation]),
     ($E^*[e] ~ E'^*[e']$, []),
   ))
 
@@ -334,11 +336,11 @@ By induction on the check-free context $E^*$.
     ($mon(k,l,j,flat(e_0),E^*_0[e]) ~ e'$, [Given]),
     ($e_0 ~ e'_0$, [Relation inversion]),
     ($E^*_0[e] ~ e'_1$, [Relation inversion]),
-    ($e' = apply(perform(effcheck),tuple(k,tuple(e'_0,e'_1)))$, [Relation inversion]),
+    ($e' = apply(perform(effcheck),tuple(k,tuple((lambda z. apply(e'_0,z)),e'_1)))$, [Relation inversion]),
     ($E^*_0 ~ E'^*_0$, [I.H.]),
     ($e ~ e'_2$, [I.H.]),
     ($e'_1 = E'^*_0[e'_2]$, [I.H.]),
-    ($E'^* = apply(perform(effcheck),tuple(k,tuple(e'_0,E'^*_0)))$, [Choose]),
+    ($E'^* = apply(perform(effcheck),tuple(k,tuple((lambda z. apply(e'_0,z)),E'^*_0)))$, [Choose]),
     ($E^* ~ E'^*$, [Definition]),
     ($e' = E'^*[e'_2]$, [Context Plug in]),
   ))
@@ -404,12 +406,12 @@ By induction on the derivation of $e ~ e'$.
     ($apply(e_1,e_2)[x:=v] ~ apply(e'_1,e'_2)[x:=v']$, [Definition]),
   ))
 
-- Case $mon(k,l,j,flat(e_1),e_2) ~ apply(perform(effcheck),tuple(k,tuple(rel(e)_1,rel(e)_2)))$
+- Case $mon(k,l,j,flat(e_1),e_2) ~ apply(perform(effcheck),tuple(k,tuple((lambda z. apply(rel(e)_1,z)),rel(e)_2)))$
 
   #derivation((
     ($e_1[x:=v] ~ rel(e)_1[x:=v']$, [I.H.]),
     ($e_2[x:=v] ~ rel(e)_2[x:=v']$, [I.H.]),
-    ($mon(k,l,j,flat(e_1),e_2)[x:=v] ~ apply(perform(effcheck),tuple(k,tuple(rel(e)_1,rel(e)_2)))[x:=v']$, [Definition]),
+    ($mon(k,l,j,flat(e_1),e_2)[x:=v] ~ apply(perform(effcheck),tuple(k,tuple((lambda z. apply(rel(e)_1,z)),rel(e)_2)))[x:=v']$, [Definition]),
   ))
 
 - Case $mon(k,l,j,kappa_1 -> kappa_2,e_1) ~ apply(rel(e)_2,rel(e)_1)$, with $e_2 = lambda f. lambda y. mon(k,l,j,kappa_2,apply(f,mon(l,k,j,kappa_1,y)))$
@@ -693,11 +695,12 @@ By induction on structure of $compile(type(Gamma,e_1,tau),e_2)$.
 - Case #prooftree(rule(
     $compile(type(Gamma,e_3,tau -> boolt), e_5)$,
     $compile(type(Gamma,e_4,tau), e_6)$,
-    $compile(type(Gamma,mon(k,l,j,flat(e_3),e_4),tau), apply(perform(effcheck, tau: tau), tuple(k, tuple(e_5, e_6))))$,
+    $z in.not "dom"(Gamma) union "fv"(e_5)$,
+    $compile(type(Gamma,mon(k,l,j,flat(e_3),e_4),tau), apply(perform(effcheck, tau: tc(tau)), tuple(k, tuple((lambda^hc z : tc(tau). apply(e_5,z)), e_6))))$,
   ))
 
   #derivation((
-    ($e^*_2 = apply(perform(effcheck), tuple(k, tuple(e^*_5, e^*_6)))$, "Definition"),
+    ($e^*_2 = apply(perform(effcheck), tuple(k, tuple((lambda z. apply(e^*_5,z)), e^*_6)))$, "Definition"),
     ($e_3 ~ e^*_5$, "I.H."),
     ($e_4 ~ e^*_6$, "I.H."),
     ($e_1 ~ e^*_2$, "Relation"),
@@ -846,16 +849,16 @@ If $compile(type(dot,e,tau),e')$ and $e^*_1 = wrap(tc(tau),e')$ then it exists $
 // - Case #prooftree(rule(
 //     $compile(type(dot,e_3,tau -> boolt), e_5, m: d)$,
 //     $compile(type(dot,e_4,tau), e_6, m: d)$,
-//     $compile(type(dot,mon(k,l,j,flat(e_3),e_4),tau), apply(perform(effcheck, tau: tau), tuple(k, tuple(e_5, e_6))), m: d)$,
+//     $compile(type(dot,mon(k,l,j,flat(e_3),e_4),tau), apply(perform(effcheck, tau: tc(tau)), tuple(k, tuple((lambda^hc z : tc(tau). apply(e_5,z)), e_6))), m: d)$,
 //   ))
 
 //   $
-//   e^*_1 &= kw("wrap")(lambda \_. apply(perform(effcheck), tuple(k, tuple(e^*_5, e^*_6)))) \
-//   &= apply(handler(heffcheck, m: d), (lambda \_. apply(perform(effcheck), tuple(k, tuple(e^*_5, e^*_6))))) \
-//   &estep1 handle(heffcheck, (apply(perform(effcheck), tuple(k, tuple(e^*_5, e^*_6)))), m: d) = e^*_2
+//   e^*_1 &= kw("wrap")(lambda \_. apply(perform(effcheck), tuple(k, tuple((lambda z. apply(e^*_5,z)), e^*_6)))) \
+//   &= apply(handler(heffcheck, m: d), (lambda \_. apply(perform(effcheck), tuple(k, tuple((lambda z. apply(e^*_5,z)), e^*_6))))) \
+//   &estep1 handle(heffcheck, (apply(perform(effcheck), tuple(k, tuple((lambda z. apply(e^*_5,z)), e^*_6)))), m: d) = e^*_2
 //   $
 
-//   $e ~ apply(perform(effcheck), tuple(k, tuple(e^*_5, e^*_6)))$ by @compiler-is-relation
+//   $e ~ apply(perform(effcheck), tuple(k, tuple((lambda z. apply(e^*_5,z)), e^*_6)))$ by @compiler-is-relation
 
 //   By definition $treq(e,e^*_2)$.
 
@@ -957,7 +960,7 @@ By case analysis on $e_1 cstep e_2$ with respect to $treq(e_1,e'_1)$.
 
   - Case $e_3 = mon(k,l,j,flat(e),v) cstepx check(k,j,apply(e,v),v) = e_4$
 
-    Actually need $e != E'[check(k',j',e',v')]$ to obtain $rel(e)$. But the proof goes through without stating this fact because we inverse from EQ predicate. When running, this $e$ is never a check, because we don't evaluate inside flat contract.
+    Let $p = lambda z. apply(rel(e),z)$, with $z$ fresh. The operation receives the value $p$ without evaluating $rel(e)$. Once the handler applies $p$ to $rel(v)$, the beta step $apply(p,rel(v)) estep apply(rel(e),rel(v))$ takes place in the same handler scope as the predicate application shown below. The displayed $estep1$ reductions include this beta step; they do not assume that the predicate expression is already a value.
 
     #derivation((
       ($E = E^+[E^*]$, [@compiler-context-breakdown]),
@@ -970,8 +973,8 @@ By case analysis on $e_1 cstep e_2$ with respect to $treq(e_1,e'_1)$.
         ($E^* ~ rel(E)^*$, [@compiler-relation-context-decomposition]),
         ($e_3 ~ rel(e)_3$, [@compiler-relation-context-decomposition]),
         ($rel(e)_1 = rel(E)^*[rel(e)_3]$, [@compiler-relation-context-decomposition]),
-        ($e_1 = E^*[e_3] ~ rel(E)^*[apply(perform(effcheck),tuple(k,tuple(rel(e),rel(v))))]$, "Relation"),
-        ($e'_1 = handle(heffcheck,rel(E)^*[apply(perform(effcheck),tuple(k,tuple(rel(e),rel(v))))], m: d)$, [Case 2]),
+        ($e_1 = E^*[e_3] ~ rel(E)^*[apply(perform(effcheck),tuple(k,tuple((lambda z. apply(rel(e),z)),rel(v))))]$, "Relation"),
+        ($e'_1 = handle(heffcheck,rel(E)^*[apply(perform(effcheck),tuple(k,tuple((lambda z. apply(rel(e),z)),rel(v))))], m: d)$, [Case 2]),
         ($e'_1 estep1 ife(handle(heffcheck,apply(rel(e),rel(v)), m: d),apply((lambda x. handle(heffcheck,rel(E)^*[x], m: d)),rel(v)),eblame(j))$, []),
         ($e'_2 = ife(handle(heffcheck,apply(rel(e),rel(v)), m: d),apply((lambda x. handle(heffcheck,rel(E)^*[x], m: d)),rel(v)),eblame(j))$, [Choose]),
         ($treq(apply(e,v),handle(heffcheck,apply(rel(e),rel(v)), m: d))$, "Case 2"),
@@ -982,7 +985,7 @@ By case analysis on $e_1 cstep e_2$ with respect to $treq(e_1,e'_1)$.
 
       #derivation((
         ($e_1 = E^+_1[E^*_1[check(k_1,j_1,E^*[e_3],v_1)]]$, []),
-        ($e_3 ~ apply(perform(effcheck),tuple(k,tuple(rel(e),rel(v)))) = rel(e)_3$, []),
+        ($e_3 ~ apply(perform(effcheck),tuple(k,tuple((lambda z. apply(rel(e),z)),rel(v)))) = rel(e)_3$, []),
         ($treq(E^*[e_3],handle(heffcheck,rel(E)^*[rel(e)_3], m: d))$,[Case 2, by shape]),
         ($treq(e_1,rel(E)^+_1[ife(handle(heffcheck,rel(E)^*[rel(e)_3], m: d),apply((lambda x. handle(heffcheck,rel(E)^*_1[x], m: d)),rel(v)_1),eblame(j_1))])$, []),
         ($e'_1 = rel(E)^+_1[ife(handle(heffcheck,rel(E)^*[rel(e)_3], m: d),apply((lambda x. handle(heffcheck,rel(E)^*_1[x], m: d)),rel(v)_1),eblame(j_1))]$, []),

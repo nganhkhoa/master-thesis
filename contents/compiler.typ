@@ -29,7 +29,7 @@ $
 
 Decomposing contracts follows the semantics of contracts as defined by @robert2002contracts. Function contracts wrap monitor around their arguments, and monitor around the result of the function. Similarly for dependent contract, except the range contract is updated to use a monitor version of their argument. The process is recursive, until contracts are flat contracts. Monitors of flat contract then become effect invocations.
 
-Let's define contract checking effect $heffcheck$ with a single operation $effcheck$. The program after contracts decomposition, consists of only flat contracts. And because flat contracts becomes effect invocation, the only question left is handler placement. The first translation #T1 places handlers where effect invokes, and it can be either shallow or deep. For consistency, we consider the shallow handler case in #T1, and it should be obvious that a deep handler adds little changes. The other two translations try to "pull" handlers away from effect invocation, #T2 uses deep handler, and #T3 uses shallow handler.
+Let's define contract checking effect $heffcheck$ with a single operation $effcheck$. The program after contracts decomposition, consists of only flat contracts. And because flat contracts becomes effect invocation, the only question left is handler placement. The first translation #T1 places handlers where effect invokes, and it can be either shallow or deep. For #T1, we discuss both handler modes and define the in-place compiler using a deep handler. The other two translations try to "pull" handlers away from effect invocation, #T2 uses deep handler, and #T3 uses shallow handler.
 
 Once all three translations are defined, we discussed effectful contract system following the works of @cameron2024effectful, and how can these translations extend to support the effectful contract system.
 
@@ -40,7 +40,7 @@ This section describes the first translation, #T1. The translation first decompo
 Monitor of flat contracts will be converted into an effect handler with an effect invocation. We know it has the form below (types omitted), with the handler function $f$ and the input to effect $e_3$ unknown for now.
 
 $
-mon(k,l,j,flat(e_1),e_2) eq.delta apply(handler({ effcheck -> f }, m:s),(lambda \_. apply(perform(effcheck), e_3)))
+mon(k,l,j,flat(e_1),e_2) "becomes" apply(handler({ effcheck -> f }, m:s),(lambda \_. apply(perform(effcheck), e_3)))
 $
 
 To decide what $f$ and $e_3$ should be, take a look at traditional contracts semantics for monitor of flat contracts:
@@ -52,8 +52,10 @@ $
 The handler function $f$ should have some form closer to the if else expression, that eventually blames the party. The handler only has access to what its given as input $e_3$, and from the semantics, it needs three items: the predicate, the protected value, and the blaming party labels. To pack these three values, tuples can be used. Let the handler be #h1, the conversion looks like the following:
 
 $
-mon(k,l,j,flat(e_1),e_2) eq.delta apply(handler(h1, m:s),(lambda \_. apply(perform(effcheck), tuple(k,tuple(e_1,e_2))))) \
+mon(k,l,j,flat(e_1),e_2) "becomes" apply(handler(h1, m:s),(lambda \_. apply(perform(effcheck), tuple(k,tuple(lambda x. apply(e_1,x),e_2))))) \
 $
+
+Here $x$ is fresh. The lambda delays evaluation of the predicate expression $e_1$: the source monitor first evaluates the protected expression $e_2$ to a value, and only then evaluates and applies the predicate. In the call-by-value target, placing $e_1$ directly in the operation argument would instead evaluate it before $e_2$, potentially changing divergence or blame. The lambda is a value, so the operation argument evaluates $e_2$ before the handler applies the delayed predicate. For example, if $e_1 = blame(a,j)$ and $e_2 = blame(b,j)$, the source blames $b$; eagerly evaluating the predicate in the target would incorrectly blame $a$.
 
 Following this setup, we first consider the signature for $effcheck$ in $Sigma$:
 
@@ -88,9 +90,10 @@ We continue to discuss the in-place compiler _using deep handler_ for flat contr
     name: [Compile-InPlace-Flat],
     $compile(type(Gamma,e_1,tau -> boolt), e_3,m:l)$,
     $compile(type(Gamma,e_2,tau), e_4,m:l)$,
-    $tau_k = $,
+    $x in.not "dom"(Gamma) union "fv"(e_3)$,
+    $tau_k = teff(alpha,mteff,tau)$,
     $h1 = {effcheck -> Lambda alpha. lambda tuple(l,tuple(e,v)): tuple(blab,tuple(alpha->boolt,alpha)). lambda k: tau_k. ife(apply(e,v),apply(k,v),eblame(l))}$,
-    $e_5 = apply(handler(h1,m:d), (lambda \_ : unit. apply(perform(effcheck, tau: tau), tuple(k, tuple(e_3, e_4)))))$,
+    $e_5 = apply(handler(h1,m:d), (lambda \_ : unit. apply(perform(effcheck, tau: tau), tuple(k, tuple(lambda x : tau. apply(e_3,x), e_4)))))$,
     $compile(type(Gamma,mon(k,l,j,flat(e_1),e_2),tau), e_5, m:l)$,
   )),
 
@@ -182,7 +185,8 @@ Lambdas are added with effects, $effs(heffcheck)$, it is required that some func
     name: [Compile-NoH-Flat],
     $compile(type(Gamma,e_1,tau -> boolt), e_3)$,
     $compile(type(Gamma,e_2,tau), e_4)$,
-    $e_5 = apply(perform(effcheck, tau: tau^*), tuple(k, tuple(e_3, e_4)))$,
+    $x in.not "dom"(Gamma) union "fv"(e_3)$,
+    $e_5 = apply(perform(effcheck, tau: tau^*), tuple(k, tuple(lambda^effs(heffcheck) x : tau^*. apply(e_3,x), e_4)))$,
     $compile(type(Gamma,mon(k,l,j,flat(e_1),e_2),tau), e_5)$,
   )),
 
@@ -195,7 +199,7 @@ Lambdas are added with effects, $effs(heffcheck)$, it is required that some func
 #v(1em)
 ] <compiler-no-handler-rules>
 
-@compiler-type-ts states that the no-handler compiler preserves type up to type conversion, and type checks over effect $effs(heffcheck)$. Compiled program [from no-handler compiler] should be typed under the new effect signature. This updated signature says that the predicate can invoke contract checking effect.
+@compiler-type-ts states that the no-handler compiler preserves type up to type conversion, and type checks over effect $effs(heffcheck)$. Compiled program [from no-handler compiler] should be typed under the new effect signature. This updated signature says that the predicate can invoke contract checking effect. As in the in-place compiler, the fresh lambda delays evaluation of the predicate expression until after the protected expression has evaluated; its latent effect accounts for checks performed while evaluating or applying that predicate.
 
 $
 effcheck : forall alpha. tuple(blab, tuple(teff(alpha,effs(heffcheck),boolt),alpha)) -> alpha in Sigma(heffcheck)
@@ -221,6 +225,8 @@ The next section is an analysis why placing handler over the whole program is no
 
 Using the handler in #T1 and placing it over the whole program cannot work with dependent contracts. @naive-handler-stuck illustrates an example where a source program using dependent contract, compiled using the no-handler compiler and wrap the whole program under the #h1 handler of #T1. The handler semantics is chosen as deep to re-install the after every check.
 
+The displayed reductions retain the compiler’s fresh lambdas around predicates. In particular, the range predicate delays the dependent check until the handler applies it.
+
 The execution stucks because dependent contract invokes a contract checking effect without a handler. On dependent contract range contract checking, it is under a handler context. The handler is now pushed into the continuation. Therefore, a contract checking under a handler context has no handler.
 
 To solve this problem, we must re-install the handler manually. This is the key idea for translations #T2 and #T3.
@@ -233,9 +239,9 @@ To solve this problem, we must re-install the handler manually. This is the key 
     gutter: 1em,
 
     [], [$apply(mon(k,l,j,dep(flat(e_1), lambda y. flat(e_2)), f), 42)$],
-    [], grid.cell(align: right, [where $e_1 = lambda x. trueb$, $e_2 = lambda x. x > y$, and $f = lambda x. x + x$]),
-    [$arrow.r.twohead.bar$], [$apply((lambda x_1. apply(perform(effcheck, tau: numt), tuple(k, tuple(e_3, apply(f, (apply(perform(effcheck, tau: numt), tuple(l, tuple(e_1, x_1))))))))), 42)$],
-    [], grid.cell(align: right, [where $e_3 = e_2[y:=apply(perform(effcheck, tau: numt), tuple(l, tuple(e_1, x_1)))]$]),
+    [], grid.cell(align: right, [where $e_1 = lambda x. trueb$, $e_2 = lambda x. x > y$, $f = lambda x. x + x$, and $e_4 = lambda z. apply(e_1,z)$]),
+    [$arrow.r.twohead.bar$], [$apply((lambda x_1. apply(perform(effcheck, tau: numt), tuple(k, tuple(e_3, apply(f, (apply(perform(effcheck, tau: numt), tuple(l, tuple(e_4, x_1))))))))), 42)$],
+    [], grid.cell(align: right, [where $e_3 = lambda z. apply(e_2[y:=apply(perform(effcheck, tau: numt), tuple(l, tuple(e_4, x_1)))],z)$]),
   ),
   v(1em),
   line(length: 100%),
@@ -246,15 +252,15 @@ To solve this problem, we must re-install the handler manually. This is the key 
     align: (left, left),
     gutter: 1em,
 
-    [], [$apply(handler(h1, m: d), lambda \_. (apply(lambda x_1. apply(perform(effcheck, tau: numt), tuple(k, tuple(e_3, apply(f, (apply(perform(effcheck, tau: numt), tuple(l, tuple(e_1, x_1)))))))), 42)))$],
+    [], [$apply(handler(h1, m: d), lambda \_. (apply(lambda x_1. apply(perform(effcheck, tau: numt), tuple(k, tuple(e_3, apply(f, (apply(perform(effcheck, tau: numt), tuple(l, tuple(e_4, x_1)))))))), 42)))$],
 
-    [$estep$], [$handle(h1, (apply(lambda x_1. apply(perform(effcheck, tau: numt), tuple(k, tuple(e_3, apply(f, (apply(perform(effcheck, tau: numt), tuple(l, tuple(e_1, x_1)))))))), 42)), m: d)$],
-    [$estep$], [$handle(h1, apply(perform(effcheck, tau: numt), tuple(k, tuple(e'_3, apply(f, (apply(perform(effcheck, tau: numt), tuple(l, tuple(e_1, 42)))))))), m: d)$],
-    [], grid.cell(align: right, [where $e'_3 = e_2[y:=apply(perform(effcheck, tau: numt), tuple(l, tuple(e_1, 42)))]$]),
+    [$estep$], [$handle(h1, (apply(lambda x_1. apply(perform(effcheck, tau: numt), tuple(k, tuple(e_3, apply(f, (apply(perform(effcheck, tau: numt), tuple(l, tuple(e_4, x_1)))))))), 42)), m: d)$],
+    [$estep$], [$handle(h1, apply(perform(effcheck, tau: numt), tuple(k, tuple(e'_3, apply(f, (apply(perform(effcheck, tau: numt), tuple(l, tuple(e_4, 42)))))))), m: d)$],
+    [], grid.cell(align: right, [where $e'_3 = lambda z. apply(e_2[y:=apply(perform(effcheck, tau: numt), tuple(l, tuple(e_4, 42)))],z)$]),
     [$estep1$], [$handle(h1, apply(perform(effcheck, tau: numt), tuple(k, tuple(e'_3, apply(f, 42)))), m: d)$],
     [$estep1$], [$handle(h1, apply(perform(effcheck, tau: numt), tuple(k, tuple(e'_3, 84))), m: d)$],
     [$estep1$], [$ife(apply(e'_3,84),apply((lambda x. handle(h1, x, m: d)),84),eblame(k))$],
-    [$estep1$], [$ife(84 > (apply(perform(effcheck, tau: numt), tuple(l, tuple(e_1, 42)))), apply((lambda x. handle(h1, x, m: d)),84),eblame(k))$],
+    [$estep1$], [$ife(84 > (apply(perform(effcheck, tau: numt), tuple(l, tuple(e_4, 42)))), apply((lambda x. handle(h1, x, m: d)),84),eblame(k))$],
     [], [_stuck_]
   ),
 ))
@@ -309,7 +315,7 @@ $
 
 Previous section uses a deep handler. This section applies the same idea, but uses a shallow handler.
 
-The first thing to do is to adapt the translation #T2 wrapper into using a shallow handler. Unfortunately, this does not work as shown in the example on @t3-predicate-only-stuck. The source program is a monitor of a flat contract with a predicate performing two flat contract checks. When the handler is placed at the predicate, it go through the first check without problem, and remove itself. Then the second check has no handler, and the program stucks.
+The first thing to do is to adapt the translation #T2 wrapper into using a shallow handler. Unfortunately, this does not work as shown in the example on @t3-predicate-only-stuck. The source program is a monitor of a flat contract with a predicate performing two flat contract checks. The figure retains the fresh predicate lambdas introduced by the compiler. When the handler is placed at the predicate, it go through the first check without problem, and remove itself. Then the second check has no handler, and the program stucks.
 
 #figure(caption: [Shallow handler on predicate])[
 #let H = $kw("H")_p$
@@ -319,19 +325,21 @@ p &= lambda x : boolt. trueb \
 e &= mon(k,l,j,flat(lambda z : boolt. ife(mon(k,l,j,flat(p),trueb), mon(k,l,j,flat(p),trueb), falseb)),trueb) \
 req(k,p,v) &= apply(perform(effcheck, tau: boolt), tuple(k,tuple(p,v))) \
 p' &= lambda^effs(heffcheck) x : boolt. trueb \
-P &= lambda^effs(heffcheck) z : boolt. ife(req(k,p',trueb),req(k,p',trueb),falseb) \
-e' &= req(k,P,trueb) "where" compile(type(dot,e,boolt),e')\
+e_1 &= lambda^effs(heffcheck) x : boolt. apply(p',x) \
+P &= lambda^effs(heffcheck) z : boolt. ife(req(k,e_1,trueb),req(k,e_1,trueb),falseb) \
+e_2 &= lambda^effs(heffcheck) z : boolt. apply(P,z) \
+e' &= req(k,e_2,trueb) "where" compile(type(dot,e,boolt),e')\
 H &= mu h. handler({effcheck -> lambda tuple(l,tuple(e,v)). lambda k. ife(apply(h,lambda \_ : unit. apply(e,v)),apply(k,v),eblame(l))}, m: s) \
 I &= lambda x : boolt. x \
-C &= lambda x : boolt. ife(x,req(k,p',trueb),falseb)
+C &= lambda x : boolt. ife(x,req(k,e_1,trueb),falseb)
 $
 #line(length: 100%)
 $
 &apply(H,lambda \_ : unit. e') \
-&estep1 ife(apply(H,lambda \_ : unit. apply(P,trueb)),apply(I,trueb),eblame(k)) \
-&estep1 ife(ife(apply(H,lambda \_ : unit. apply(p',trueb)),apply(C,trueb),eblame(k)),apply(I,trueb),eblame(k)) \
+&estep1 ife(apply(H,lambda \_ : unit. apply(e_2,trueb)),apply(I,trueb),eblame(k)) \
+&estep1 ife(ife(apply(H,lambda \_ : unit. apply(e_1,trueb)),apply(C,trueb),eblame(k)),apply(I,trueb),eblame(k)) \
 &estep1 ife(apply(C,trueb),apply(I,trueb),eblame(k)) \
-&estep1 ife(req(k,p',trueb),apply(I,trueb),eblame(k)) \
+&estep1 ife(req(k,e_1,trueb),apply(I,trueb),eblame(k)) \
 &#text([stuck])
 $
 #v(1em)

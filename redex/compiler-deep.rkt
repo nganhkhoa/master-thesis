@@ -113,9 +113,11 @@
    (compile C:Γ C:e_2 C:τ E:e_2)
    (where E:p ,(symbol->string (term C:k)))
    (where E:τ (translate-type C:τ))
+   ;; Delay predicate construction until the handler applies it, after the value.
+   (where E:x_pred-arg ,(variable-not-in (term (C:Γ C:e_1 C:e_2 E:e_1 E:e_2 E:τ)) 'predicate-argument))
    ----------------------------------------------------- "C-Mon-Flat"
    (compile C:Γ (mon C:k C:l C:j (flat C:e_1) C:e_2) C:τ
-            ((perform () 𝒞 E:τ) (t (party E:p) (t E:e_1 E:e_2))))]
+            ((perform () 𝒞 E:τ) (t (party E:p) (t (λ (con) E:x_pred-arg E:τ (E:e_1 E:x_pred-arg)) E:e_2))))]
 
   ;; GUARD-FUNC swaps the domain parties, just like GUARD-DEP.
   [(compile C:Γ C:e (C:τ_1 -> C:τ_2) E:e_compiled)
@@ -407,13 +409,13 @@
                   (add 1 2))
 
   (compile-expect (mon k l j (flat (λ x num (zero? x))) 0)
-                  ((perform () effcheck num) (t (party "k") (t (λ (con) x num (zero? x)) 0))))
+                  ((perform () 𝒞 num) (t (party "k") (t (λ (con) predicate-argument num ((λ (con) x num (zero? x)) predicate-argument)) 0))))
 
   (compile-expect
     (mon k l j (t (flat (λ x num true)) (flat (λ x num true))) (t 1 2))
     ((λ (con) x (t num num)
-       (t ((perform () 𝒞 num) (t (party "k") (t (λ (con) x num true) (injl x))))
-          ((perform () 𝒞 num) (t (party "k") (t (λ (con) x num true) (injr x))))))
+       (t ((perform () 𝒞 num) (t (party "k") (t (λ (con) predicate-argument num ((λ (con) x num true) predicate-argument)) (injl x))))
+          ((perform () 𝒞 num) (t (party "k") (t (λ (con) predicate-argument num ((λ (con) x num true) predicate-argument)) (injr x))))))
      (t 1 2)))
 
   (compile-and-run

@@ -115,16 +115,22 @@ By induction on structure of $compile(type(Gamma,e,tau),e')$.
 - Case #prooftree(rule(
     $compile(type(Gamma,e_3,tau -> boolt), e_5)$,
     $compile(type(Gamma,e_4,tau), e_6)$,
-    $compile(type(Gamma,mon(k,l,j,flat(e_3),e_4),tau), apply(perform(effcheck, tau: tc(tau)), tuple(k, tuple(e_5, e_6))))$,
+    $z in.not "dom"(Gamma) union "fv"(e_5)$,
+    $compile(type(Gamma,mon(k,l,j,flat(e_3),e_4),tau), apply(perform(effcheck, tau: tc(tau)), tuple(k, tuple((lambda^hc z : tc(tau). apply(e_5,z)), e_6))))$,
   ))
 
   #derivation((
     ($type(tc(Gamma), e_5, teff(tc(tau),hc,boolt), eff: hc)$, "I.H."),
     ($type(tc(Gamma), e_6, tc(tau), eff: hc)$, "I.H."),
-    ($type(tc(Gamma), apply(perform(effcheck, tau: tc(tau)), tuple(k, tuple(e_5, e_6))), tc(tau), eff: hc)$, [@compiler-type-ts-perform]),
+    ($type(tc(Gamma)\, z : tc(tau), apply(e_5,z), boolt, eff: hc)$, [Weakening and #rn("T-E-App")]),
+    ($type(tc(Gamma), lambda^hc z : tc(tau). apply(e_5,z), teff(tc(tau),hc,boolt), type: "val")$, rn("T-E-Abs")),
+    ($type(tc(Gamma), lambda^hc z : tc(tau). apply(e_5,z), teff(tc(tau),hc,boolt), eff: hc)$, rn("T-E-Val")),
+    ($type(tc(Gamma), apply(perform(effcheck, tau: tc(tau)), tuple(k, tuple((lambda^hc z : tc(tau). apply(e_5,z)), e_6))), tc(tau), eff: hc)$, [@compiler-type-ts-perform]),
   ))
 
   This is the only rule that introduces $heffcheck$.
+
+  Here $z$ is fresh for $Gamma$ and $e_5$. The predicate expression occurs in the lambda body, so it contributes to the latent effect and is not evaluated while the operation argument is built.
 
 - Case #prooftree(rule(
     $compile(type(Gamma,e_1,tau_1 -> tau_2), e_2)$,
@@ -184,7 +190,7 @@ By induction on structure of $compile(type(Gamma,e,tau),e')$.
 
   - Case $e = mon(k,l,j,flat(e_1),e_2)$
 
-    Let $Delta = Gamma\,l:blab\,e:teff(alpha,mteff,boolt)\,v:alpha\,k:teff(alpha,mteff,tau)$.
+    Let $p = lambda z : tau. apply(e_3,z)$, where $z$ is fresh for $Gamma$ and $e_3$. Let $Delta = Gamma\,l:blab\,e:teff(alpha,mteff,boolt)\,v:alpha\,k:teff(alpha,mteff,tau)$.
 
     #derivation((
       ($type(Delta,apply(e,v),boolt,eff:mteff)$, rn("T-E-App")),
@@ -198,13 +204,15 @@ By induction on structure of $compile(type(Gamma,e,tau),e')$.
     #derivation((
       ($type(Gamma,e_3,teff(tau,mteff,boolt),eff:mteff)$, [I.H.]),
       ($type(Gamma,e_4,tau,eff:mteff)$, [I.H.]),
+      ($type(Gamma\,z:tau,apply(e_3,z),boolt,eff:mteff)$, [Weakening and #rn("T-E-App")]),
+      ($type(Gamma,p,teff(tau,mteff,boolt),type:"val")$, rn("T-E-Abs")),
       ($type(Gamma,perform(effcheck,tau:tau,eff:mteff),teff(tuple(blab,tuple(teff(tau,mteff,boolt),tau)),hc,tau),type:"val")$, rn("T-E-Perform")),
     ))
 
     #prooftree(rule(
-      $type(Gamma,e_3,teff(tau,mteff,boolt),eff:hc)$,
+      $type(Gamma,p,teff(tau,mteff,boolt),eff:hc)$,
       $type(Gamma,e_4,tau,eff:hc)$,
-      $type(Gamma,apply(perform(effcheck,tau:tau,eff:mteff),tuple(k,tuple(e_3,e_4))),tau,eff:hc)$,
+      $type(Gamma,apply(perform(effcheck,tau:tau,eff:mteff),tuple(k,tuple(p,e_4))),tau,eff:hc)$,
     ))
 
     Given these premises,
@@ -212,12 +220,12 @@ By induction on structure of $compile(type(Gamma,e,tau),e')$.
     #derivation((
       ($type(Gamma,perform(effcheck,tau:tau,eff:mteff),teff(tuple(blab,tuple(teff(tau,mteff,boolt),tau)),hc,tau),eff:hc)$, rn("T-E-Val")),
       ($type(Gamma,k,blab,eff:hc)$, rn("T-E-Label")),
-      ($type(Gamma,e_3,teff(tau,mteff,boolt),eff:hc)$, [Given]),
+      ($type(Gamma,p,teff(tau,mteff,boolt),eff:hc)$, [Given]),
       ($type(Gamma,e_4,tau,eff:hc)$, [Given]),
-      ($type(Gamma,tuple(e_3,e_4),tuple(teff(tau,mteff,boolt),tau),eff:hc)$, rn("T-Tuple")),
-      ($type(Gamma,tuple(k,tuple(e_3,e_4)),tuple(blab,tuple(teff(tau,mteff,boolt),tau)),eff:hc)$, rn("T-Tuple")),
-      ($type(Gamma,apply(perform(effcheck,tau:tau,eff:mteff),tuple(k,tuple(e_3,e_4))),tau,eff:hc)$, rn("T-E-App")),
-      ($type(Gamma,handle(h1,apply(perform(effcheck,tau:tau,eff:mteff),tuple(k,tuple(e_3,e_4))),m:d,eff:mteff),tau,eff:mteff)$, rn("T-E-Handle")),
+      ($type(Gamma,tuple(p,e_4),tuple(teff(tau,mteff,boolt),tau),eff:hc)$, rn("T-Tuple")),
+      ($type(Gamma,tuple(k,tuple(p,e_4)),tuple(blab,tuple(teff(tau,mteff,boolt),tau)),eff:hc)$, rn("T-Tuple")),
+      ($type(Gamma,apply(perform(effcheck,tau:tau,eff:mteff),tuple(k,tuple(p,e_4))),tau,eff:hc)$, rn("T-E-App")),
+      ($type(Gamma,handle(h1,apply(perform(effcheck,tau:tau,eff:mteff),tuple(k,tuple(p,e_4))),m:d,eff:mteff),tau,eff:mteff)$, rn("T-E-Handle")),
     ))
 
 ]

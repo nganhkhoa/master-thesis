@@ -41,6 +41,8 @@ Proof for translation #rn("T1") with handlers installed in-place of perform in f
 
 == Relations
 
+In the flat-monitor clauses below, $z$ is fresh for the predicate translation, the protected expression, and any substitution being performed; bound variables are alpha-renamed as needed. The eta-expanded predicate is a value, so evaluating the effect argument evaluates the protected expression before evaluating the predicate expression.
+
 Before we define relations that will be used in the simulation proof below. We define:
 
   - Context $E^*$ is any context without $check(k,j,e,v)$ in $langc$.
@@ -117,7 +119,7 @@ Before we define relations that will be used in the simulation proof below. We d
 
     [$mon(k,l,j,flat(e_1),e_2)$],
     [$tilde$],
-    [$handle(heffcheck,apply(perform(effcheck), tuple(k,tuple(rel(e)_1,rel(e)_2))),m:s)$],
+    [$handle(heffcheck,apply(perform(effcheck), tuple(k,tuple((lambda z. apply(rel(e)_1,z)),rel(e)_2))),m:s)$],
 
     [$mon(k,l,j,kappa_1 -> kappa_2,e)$],
     [$tilde$],
@@ -162,7 +164,7 @@ Before we define relations that will be used in the simulation proof below. We d
 
     [$mon(k,l,j,flat(e),E^*)$],
     [$tilde$],
-    [$handle(heffcheck,apply(perform(effcheck), tuple(k,tuple(rel(e)_1,rel(E)^*))),m:s)$],
+    [$handle(heffcheck,apply(perform(effcheck), tuple(k,tuple((lambda z. apply(rel(e),z)),rel(E)^*))),m:s)$],
 
     [$mon(k,l,j,kappa_1 -> kappa_2,E^*)$],
     [$tilde$],
@@ -219,12 +221,12 @@ By induction on $E^* ~ rel(E)^*$. Follows similarly to @compiler-relation-is-clo
 #proof(of: <compiler-local-shallow-relation-substitution>)[
 By induction on $e ~ e'$. The relations ($R_v,R_e$) agree with those in the #rn("T2") and #rn("T3") equivalence proofs except for one case. The other cases follow @compiler-relation-subst.
 
-- Case $mon(k,l,j,flat(e_1),e_2) ~ handle(heffcheck,apply(perform(effcheck),tuple(k,tuple(rel(e)_1,rel(e)_2))),m:s)$
+- Case $mon(k,l,j,flat(e_1),e_2) ~ handle(heffcheck,apply(perform(effcheck),tuple(k,tuple((lambda z. apply(rel(e)_1,z)),rel(e)_2))),m:s)$
 
   #derivation((
     ($e_1[x:=v] ~ rel(e)_1[x:=v']$, [I.H.]),
     ($e_2[x:=v] ~ rel(e)_2[x:=v']$, [I.H.]),
-    ($mon(k,l,j,flat(e_1),e_2)[x:=v] ~ handle(heffcheck,apply(perform(effcheck),tuple(k,tuple(rel(e)_1,rel(e)_2))),m:s)[x:=v']$, [Def.]),
+    ($mon(k,l,j,flat(e_1),e_2)[x:=v] ~ handle(heffcheck,apply(perform(effcheck),tuple(k,tuple((lambda z. apply(rel(e)_1,z)),rel(e)_2))),m:s)[x:=v']$, [Def.]),
   ))
 
 - Other cases follow @compiler-relation-subst because their relations ($R_e$) are the same.
@@ -268,11 +270,12 @@ By induction on structure of $compile(e_1,e_2, m: l)$.
 - Case #prooftree(rule(
     $compile(e_3, e_5, m: s)$,
     $compile(e_4, e_6, m: s)$,
-    $compile(mon(k,l,j,flat(e_3),e_4), handle(heffcheck,apply(perform(effcheck), tuple(k, tuple(e_5, e_6))),m:s), m: l)$,
+    $z in.not "fv"(e_5)$,
+    $compile(mon(k,l,j,flat(e_3),e_4), handle(heffcheck,apply(perform(effcheck), tuple(k, tuple((lambda z. apply(e_5,z)), e_6))),m:s), m: l)$,
   ))
 
   #derivation((
-    ($e^*_2 = handle(heffcheck,apply(perform(effcheck), tuple(k, tuple(e^*_5, e^*_6))),m:s)$, []),
+    ($e^*_2 = handle(heffcheck,apply(perform(effcheck), tuple(k, tuple((lambda z. apply(e^*_5,z)), e^*_6))),m:s)$, []),
     ($e_3 ~ e^*_5$, [I.H.]),
     ($e_4 ~ e^*_6$, [I.H.]),
     ($e_1 ~ e^*_2$, []),
@@ -404,7 +407,7 @@ By case analysis on $e_1 cstep e_2$.
 
   - Case $e_3 = mon(k,l,j,flat(e),v) cstepx check(k,j,apply(e,v),v) = e_4$
 
-    Actually need $e != E'[check(k',j',e',v')]$ to obtain $rel(e)$. But the proof goes through without stating this fact because we inverse from EQ predicate. When running, this $e$ is never a check, because we don't evaluate inside flat contract.
+    Let $p = lambda z. apply(rel(e),z)$, with $z$ fresh. The operation receives the value $p$ without evaluating $rel(e)$. Once the handler applies $p$ to $rel(v)$, the beta step $apply(p,rel(v)) estep apply(rel(e),rel(v))$ takes place in the same handler scope as the predicate application shown below. The displayed $estep1$ reductions include this beta step; they do not assume that the predicate expression is already a value.
 
     #derivation((
       ($e_1 = E[mon(k,l,j,flat(e),v)] = E^+[E^*[mon(k,l,j,flat(e),v)]]$, [@compiler-local-shallow-context-breakdown]),
@@ -416,8 +419,8 @@ By case analysis on $e_1 cstep e_2$.
         ($e_1 = E^*[mon(k,l,j,flat(e),v)]$, []),
         ($E^* ~ rel(E)^*$, [@compiler-local-shallow-relation-find-E]),
         ($e_3 ~ rel(e)_3$, [@compiler-local-shallow-relation-find-E]),
-        ($rel(e)_3 = handle(heffcheck,apply(perform(effcheck),tuple(k,tuple(rel(e),rel(v)))),m:s)$, [Inversion]),
-        ($e'_1 = rel(E)^*[handle(heffcheck,apply(perform(effcheck),tuple(k,tuple(rel(e),rel(v)))),m:s)]$, [Case 1 $"EQ"$]),
+        ($rel(e)_3 = handle(heffcheck,apply(perform(effcheck),tuple(k,tuple((lambda z. apply(rel(e),z)),rel(v)))),m:s)$, [Inversion]),
+        ($e'_1 = rel(E)^*[handle(heffcheck,apply(perform(effcheck),tuple(k,tuple((lambda z. apply(rel(e),z)),rel(v)))),m:s)]$, [Case 1 $"EQ"$]),
         ($e'_1 estep1 ife(apply(rel(e),rel(v)),apply((lambda x. rel(E)^*[x]), rel(v)),eblame(k))$, []),
 
         ($e_2 = E^*[check(k,j,apply(e,v),v)]$, []),
@@ -433,7 +436,7 @@ By case analysis on $e_1 cstep e_2$.
         ($rel(E)^+_2 = ife(square.stroked,apply((lambda x. rel(E)^+_1[rel(E)^*_1[x]]), rel(v)_1),eblame(k_1))$, []),
         ($E^+_2[E^*[check(k,j,square.stroked,v)]] ~ ife(square.stroked,apply((lambda x. rel(E)^+_2[rel(E)^*[x]]), rel(v)),eblame(k))$, []),
         ($e'_1 = ife(rel(E)^*[rel(e)_3],apply((lambda x. rel(E)^+_1[rel(E)^*_1[x]]), rel(v)_1),eblame(k_1))$, [Case 2 EQ]),
-        ($rel(e)_3 = handle(heffcheck,apply(perform(effcheck),tuple(k,tuple(rel(e),rel(v)))),m:s)$, [Inversion]),
+        ($rel(e)_3 = handle(heffcheck,apply(perform(effcheck),tuple(k,tuple((lambda z. apply(rel(e),z)),rel(v)))),m:s)$, [Inversion]),
         ($e'_1 estep1 ife(apply(rel(e),rel(v)), apply((lambda x. ife(rel(E)^*[x],apply((lambda y. rel(E)^+_1[rel(E)^*_1[y]]), rel(v)_1),eblame(k_1))), rel(v)), eblame(k))$, []),
         ($quad = ife(apply(rel(e),rel(v)), apply((lambda x. rel(E)^+_2[rel(E)^*[x]]), rel(v)), eblame(k))$, []),
         ($treq(e_2, ife(apply(rel(e),rel(v)), apply((lambda x. rel(E)^+_2[rel(E)^*[x]]), rel(v)), eblame(k)))$, [Case 2 $"EQ"$]),

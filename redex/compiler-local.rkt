@@ -118,10 +118,10 @@
    ;; The operation clause runs outside the handler.  For shallow handling,
    ;; its continuation has row (con); giving both modalities that same outer
    ;; row makes their generated clauses identical (rows are sets).
-   ;; Keep the original payload inside the direct handler frame.
-   (where (E:x_payload E:x_k E:α)
+   ;; Delay predicate construction until the handler applies it, after the value.
+   (where (E:x_payload E:x_k E:α E:x_pred-arg)
           ,(variables-not-in (term (C:Γ C:e_1 C:e_2 E:e_1 E:e_2 E:τ))
-                             '(payload k β)))
+                             '(payload k β predicate-argument)))
    ----------------------------------------------------- "C-Mon-Flat"
    (compile C:Γ (mon C:k C:l C:j (flat C:e_1) C:e_2) C:τ
             (s-handle (con)
@@ -132,7 +132,7 @@
                       (if ((injl (injr E:x_payload)) (injr (injr E:x_payload)))
                           (E:x_k (injr (injr E:x_payload)))
                           (blame (injl E:x_payload))))))))
-              ((perform () 𝒞 E:τ) (t (party E:p) (t E:e_1 E:e_2)))))]
+              ((perform () 𝒞 E:τ) (t (party E:p) (t (λ (con) E:x_pred-arg E:τ (E:e_1 E:x_pred-arg)) E:e_2)))))]
 
   ;; GUARD-FUNC swaps the domain parties, just like GUARD-DEP.
   [(compile C:Γ C:e (C:τ_1 -> C:τ_2) E:e_compiled)

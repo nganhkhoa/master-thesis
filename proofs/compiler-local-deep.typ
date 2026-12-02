@@ -52,6 +52,8 @@ $
 
 == Relations
 
+In the flat-monitor clauses below, $z$ is fresh for the predicate translation, the protected expression, and any substitution being performed; bound variables are alpha-renamed as needed. The eta-expanded predicate is a value, so evaluating the effect argument evaluates the protected expression before evaluating the predicate expression.
+
 
 Before we define relations that will be used in the simulation proof below. We define:
 
@@ -129,7 +131,7 @@ Before we define relations that will be used in the simulation proof below. We d
 
     [$mon(k,l,j,flat(e_1),e_2)$],
     [$tilde$],
-    [$H(apply(perform(effcheck), tuple(k,tuple(rel(e)_1,rel(e)_2))))$],
+    [$H(apply(perform(effcheck), tuple(k,tuple((lambda z. apply(rel(e)_1,z)),rel(e)_2))))$],
 
     [$mon(k,l,j,kappa_1 -> kappa_2,e)$],
     [$tilde$],
@@ -174,7 +176,7 @@ Before we define relations that will be used in the simulation proof below. We d
 
     [$mon(k,l,j,flat(e),E^*)$],
     [$tilde$],
-    [$H(apply(perform(effcheck), tuple(k,tuple(rel(e),rel(E)^*))))$],
+    [$H(apply(perform(effcheck), tuple(k,tuple((lambda z. apply(rel(e),z)),rel(E)^*))))$],
 
     [$mon(k,l,j,kappa_1 -> kappa_2,E^*)$],
     [$tilde$],
@@ -231,12 +233,12 @@ By induction on $E^* ~ rel(E)^*$. Follows similarly to @compiler-relation-is-clo
 #proof(of: <compiler-local-relation-substitution>)[
 By induction on $e ~ e'$. The relations ($R_v,R_e$) agree with those in the #rn("T2") and #rn("T3") equivalence proofs except for one case. The other cases follow @compiler-relation-subst.
 
-- Case $mon(k,l,j,flat(e_1),e_2) ~ H(apply(perform(effcheck),tuple(k,tuple(rel(e)_1,rel(e)_2))))$
+- Case $mon(k,l,j,flat(e_1),e_2) ~ H(apply(perform(effcheck),tuple(k,tuple((lambda z. apply(rel(e)_1,z)),rel(e)_2))))$
 
   #derivation((
     ($e_1[x:=v] ~ rel(e)_1[x:=v']$, [I.H.]),
     ($e_2[x:=v] ~ rel(e)_2[x:=v']$, [I.H.]),
-    ($mon(k,l,j,flat(e_1),e_2)[x:=v] ~ H(apply(perform(effcheck),tuple(k,tuple(rel(e)_1,rel(e)_2))))[x:=v']$, [Def.]),
+    ($mon(k,l,j,flat(e_1),e_2)[x:=v] ~ H(apply(perform(effcheck),tuple(k,tuple((lambda z. apply(rel(e)_1,z)),rel(e)_2))))[x:=v']$, [Def.]),
   ))
 
 - Other cases follow @compiler-relation-subst because their relations ($R_e$) are the same.
@@ -280,11 +282,12 @@ By induction on structure of $compile(type(Gamma,e_1,tau),e_2, m: l)$.
 - Case #prooftree(rule(
     $compile(type(Gamma,e_3,tau -> boolt), e_5, m: l)$,
     $compile(type(Gamma,e_4,tau), e_6, m: l)$,
-    $compile(type(Gamma,mon(k,l,j,flat(e_3),e_4),tau), H(apply(perform(effcheck, tau: tau), tuple(k, tuple(e_5, e_6)))), m: l)$,
+    $z in.not "dom"(Gamma) union "fv"(e_5)$,
+    $compile(type(Gamma,mon(k,l,j,flat(e_3),e_4),tau), H(apply(perform(effcheck, tau: tau), tuple(k, tuple((lambda z : tau. apply(e_5,z)), e_6)))), m: l)$,
   ))
 
   #derivation((
-    ($e^*_2 = H(apply(perform(effcheck), tuple(k, tuple(e^*_5, e^*_6))))$, []),
+    ($e^*_2 = H(apply(perform(effcheck), tuple(k, tuple((lambda z. apply(e^*_5,z)), e^*_6))))$, []),
     ($e_3 ~ e^*_5$, [I.H.]),
     ($e_4 ~ e^*_6$, [I.H.]),
     ($e_1 ~ e^*_2$, []),
@@ -424,6 +427,8 @@ By case analysis on $e_1 cstep e_2$.
 
   - Case $e_3 = mon(k,l,j,flat(e),v) cstepx check(k,j,apply(e,v),v) = e_4$
 
+    Let $p = lambda z. apply(rel(e),z)$, with $z$ fresh. The operation receives the value $p$ without evaluating $rel(e)$. Once the handler applies $p$ to $rel(v)$, the beta step $apply(p,rel(v)) estep apply(rel(e),rel(v))$ takes place in the same handler scope as the predicate application shown below. The displayed $estep1$ reductions include this beta step; they do not assume that the predicate expression is already a value.
+
     #derivation((
       ($e_1 = E^+[E^*[mon(k,l,j,flat(e),v)]]$, [@compiler-local-context-breakdown]),
       ($e_2 = E^+[E^*[check(k,j,apply(e,v),v)]]$, []),
@@ -434,7 +439,7 @@ By case analysis on $e_1 cstep e_2$.
 
       #derivation((
         ($E^* ~ rel(E)^*$, [@compiler-local-relation-find-E]),
-        ($e'_1 = rel(E)^*[H(apply(perform(effcheck),tuple(k,tuple(rel(e),rel(v)))))]$, [Case 1 EQ and inversion]),
+        ($e'_1 = rel(E)^*[H(apply(perform(effcheck),tuple(k,tuple((lambda z. apply(rel(e),z)),rel(v)))))]$, [Case 1 EQ and inversion]),
         ($e'_1 estep1 rel(E)^*[ife(apply(rel(e),rel(v)),apply((lambda x. H(x)),rel(v)),eblame(k))]$, []),
         ($treq(e_2, rel(E)^*[ife(apply(rel(e),rel(v)),apply((lambda x. H(x)),rel(v)),eblame(k))])$, [Case 2 EQ]),
         ($e'_2 = rel(E)^*[ife(apply(rel(e),rel(v)),apply((lambda x. H(x)),rel(v)),eblame(k))]$, [Choose]),
@@ -444,7 +449,7 @@ By case analysis on $e_1 cstep e_2$.
 
       #derivation((
         ($rel(E)^+ = rel(E)^+_1[rel(E)^*_1[ife(square.stroked,apply((lambda x. H(x)),rel(v)_1),eblame(k_1))]]$, [Relation]),
-        ($e'_1 = rel(E)^+[rel(E)^*[H(apply(perform(effcheck),tuple(k,tuple(rel(e),rel(v)))))]]$, [Case 2 EQ and inversion]),
+        ($e'_1 = rel(E)^+[rel(E)^*[H(apply(perform(effcheck),tuple(k,tuple((lambda z. apply(rel(e),z)),rel(v)))))]]$, [Case 2 EQ and inversion]),
         ($e'_1 estep1 rel(E)^+[rel(E)^*[ife(apply(rel(e),rel(v)),apply((lambda x. H(x)),rel(v)),eblame(k))]]$, []),
         ($treq(e_2, rel(E)^+[rel(E)^*[ife(apply(rel(e),rel(v)),apply((lambda x. H(x)),rel(v)),eblame(k))]])$, [Case 2 EQ]),
         ($e'_2 = rel(E)^+[rel(E)^*[ife(apply(rel(e),rel(v)),apply((lambda x. H(x)),rel(v)),eblame(k))]]$, [Choose]),
