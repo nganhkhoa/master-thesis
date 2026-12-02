@@ -454,7 +454,7 @@ By induction on the structure of $E^+_1$. Follows @compiler-context-breakdown-1 
 
 @compiler-shallow-proof-strategy shows the structure of the proof. The source program $e$ compiles to $e'$, and the target program runs $e'$ under $kw("wrap")$. After the handler is installed, the target reaches a state $e''_0$ with $treq(e,e''_0)$ (@compiler-shallow-wrap-step-eq). From then on, every source step $e_i cstep e_(i+1)$ is matched by zero or more target steps $e''_i estep1 e''_(i+1)$ that keep $treq(e_(i+1),e''_(i+1))$ (@compiler-shallow-simulation). Chaining the squares (@compiler-shallow-full-simulation), the source result $r$ and the target result $rel(r)$ are related: a value goes to its related value, and $blame(k,j)$ goes to $eblame(k)$.
 
-#figure(caption: [Structure of the compiler correctness proof. Dashed lines rel states by EQ.])[
+#figure(caption: [Structure of the compiler correctness proof.])[
   #diagram(
     spacing: (3.2em, 3.2em),
     node-inset: 4pt,

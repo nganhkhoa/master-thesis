@@ -391,7 +391,7 @@ Because the compiler doesn't compile check (runtime expression), we never get th
 
 == Main Theorem Proof
 
-#figure(caption: [Structure of the contract erasure proof. Dashed vertical lines denote ER.])[
+#figure(caption: [Structure of the contract erasure proof.])[
   #diagram(
     spacing: (2.9em, 3em),
     node-inset: 2pt,
