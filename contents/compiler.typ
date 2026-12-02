@@ -58,10 +58,10 @@ $
 Following this setup, we first consider the signature for $effcheck$ in $Sigma$:
 
 $
-effcheck : forall alpha. tuple(blab, tuple(teff(alpha,mteff,boolt),alpha)) -> alpha in Sigma(heffcheck)
+effcheck : forall alpha. tuple(blab, tuple(teff(alpha,eff,boolt),alpha)) -> alpha in Sigma(heffcheck)
 $
 
-The operation $effcheck$ takes a tuple of 3 items, party label, the predicate, and the contract checking value. The effect for the predicate is empty $mteff$ and will be clarify when the rules are discussed. The handler for the effect is:
+The operation $effcheck$ takes a tuple of 3 items, party label, the predicate, and the contract checking value. The effect for the predicate $eff$ is unknown at this time, and will be clarify when the rules are discussed. The handler for the effect is:
 
 $
 h1 &= {effcheck -> lambda tuple(l,tuple(e,v)). lambda k. ife(apply(e,v),apply(k,v),eblame(l))} \
@@ -72,9 +72,15 @@ This handler has only the operation $effcheck$, where it takes in a tuple $tuple
 
 The analysis above takes us closer to the real definition. It still requires some recursion to ensure the whole program is translated, and that rules for function contracts, and dependent contracts must be discussed.
 
-Formally, we introduce a type-directed compiler judgement $compile(type(Gamma,e,tau),e',m:l)$ reads "under context $Gamma$ expression $e in langc$ derives type $tau$ and compiles into $e' in lange$ using an _in-place handler_". We refer to this compiler as the "in-place compiler". The compiler compiles flat contracts into effect invocation wrapped with the handler #h1 as in #rn("Compile-InPlace-Flat"). Using shallow or deep handler makes no difference in semantics. If effect is invoked, the context around $apply(perform(effcheck, tau: tau^*), tuple(k, tuple(e_3, e_4)))$ are both hole $square.stroked$ for shallow and deep handler. Using deep handler need to take an extra step to discard the automatically installed handler because the continuation is $k = lambda x. handle(h1,x,m:d)$ and the continuation is invoked with a value (call-by-value). However, performance may have some differences depending on the implementation.
+Formally, we introduce a type-directed compiler judgement $compile(type(Gamma,e,tau),e',m:l)$ reads "under context $Gamma$ expression $e in langc$ derives type $tau$ and compiles into $e' in lange$ using an _in-place handler_". We refer to this compiler as the "in-place compiler". Either shallow handler or deep handler can be used, and choosing any of them affects typing but preserves semantics.
 
-The rules for function contracts #rn("Compile-InPlace-Func") and dependent contracts #rn("Compile-InPlace-Dep") decompose the domain and range contracts and apply them again using a lambda, as described previously. The new lambdas are created using new variables. Newly introduced monitors during decomposition follow the indy semantics of @christos2011correct, and swap their labels.
+- Using deep handler. Typing rule #rn("T-E-Handler") forces the continuation to be on #rn("T-E-Ops-Deep"). The typing of the continuation has the "left over" effect not resolved by the handler. Left over effects are empty $mteff$. Then the signature for contract checking effect is $ effcheck : forall alpha. tuple(blab, tuple(teff(alpha,mteff,boolt),alpha)) -> alpha in Sigma(heffcheck)$. At runtime, the captured continuation is $k = lambda x. handle({...},x,m:d)$ because the captured continuation is a hole $square.stroked$. Because the continuation is invoked with a value (call-by-value), $apply(k,v) estepx handle({},v,m:d) estepx v$.
+
+- Using shallow handler. Typing rule #rn("T-E-Handler") forces the continuation to be on #rn("T-E-Ops-Shallow"). The typing of the continuation has the effect resolved by the handler and "left over" effects. Left over effects are emtpy. Then the signature for contract checking effect is $ effcheck : forall alpha. tuple(blab, tuple(teff(alpha,effs(heffcheck),boolt),alpha)) -> alpha in Sigma(heffcheck)$. At runtime, the captured continuation is $k = lambda x. x$ because the captured continuation is a hole $square.stroked$. The continuation application reduces $apply(k,v) estepx v$.
+
+Choosing deep handler has single advantage over typing, since it adds no extra effect anywhere, but shallow handler takes less reduction steps#footnote("In real world implementation, deep handlers are faster than shallow handler."). Looking ahead, using shallow handlers produces effects across the program, which under our typing system has no efficient way removing them. One would need a deep handler over the whole compiled expression to remove the latent effect.
+
+We continue to discuss the in-place compiler _using deep handler_ for flat contracts translation. The compiler compiles flat contracts into effect invocation wrapped with the handler #h1 as in #rn("Compile-InPlace-Flat"). The rules for function contracts #rn("Compile-InPlace-Func") and dependent contracts #rn("Compile-InPlace-Dep") decompose the domain and range contracts and apply them again using a lambda, as described previously. The new lambdas are created using new variables. Newly introduced monitors during decomposition follow the indy semantics of @christos2011correct, and swap their labels.
 
 #figure(caption: [Selective In-Place Compiler Rules])[
 #rule-set(
@@ -82,8 +88,9 @@ The rules for function contracts #rn("Compile-InPlace-Func") and dependent contr
     name: [Compile-InPlace-Flat],
     $compile(type(Gamma,e_1,tau -> boolt), e_3,m:l)$,
     $compile(type(Gamma,e_2,tau), e_4,m:l)$,
-    $h1 = {effcheck -> lambda tuple(l,tuple(e,v)). lambda k. ife(apply(e,v),apply(k,v),eblame(l))}$,
-    $e_5 = apply(handler(h1,m:s), (lambda \_ : unit. apply(perform(effcheck, tau: tau^*), tuple(k, tuple(e_3, e_4)))))$,
+    $tau_k = $,
+    $h1 = {effcheck -> Lambda alpha. lambda tuple(l,tuple(e,v)): tuple(blab,tuple(alpha->boolt,alpha)). lambda k: tau_k. ife(apply(e,v),apply(k,v),eblame(l))}$,
+    $e_5 = apply(handler(h1,m:d), (lambda \_ : unit. apply(perform(effcheck, tau: tau), tuple(k, tuple(e_3, e_4)))))$,
     $compile(type(Gamma,mon(k,l,j,flat(e_1),e_2),tau), e_5, m:l)$,
   )),
 
@@ -108,9 +115,10 @@ The rules for function contracts #rn("Compile-InPlace-Func") and dependent contr
 #v(1em)
 ] <compiler-in-place-rules>
 
-Other compilation rules are homomorphic over $e in langc$, and defined by typing judgement of $type(Gamma,e,tau)$ over $e in langc$. Observe closely, this in-place compiler produces no term with effects. The only place where effect occurs is in the result of flat contract compilation, but it is wrapped under a handler in-place resolving the effect. Therefore, no effect is produced. This is the reason why the effect operation $effcheck$ signature shows the predicate having empty effect $teff(alpha,mteff,boolt)$.
+Other compilation rules are homomorphic over $e in langc$, and defined by typing judgement of $type(Gamma,e,tau)$ over $e in langc$. Observe closely, this in-place compiler produces no term with effects. The only place where effect occurs is in the result of flat contract compilation, but it is wrapped under a handler in-place resolving the effect.
 
-@compiler-type-ts-in-place states that types are preserved after in-place compilation, given that $tau_1 -> tau_2 eq.delta teff(tau_1,mteff,tau_2)$.
+
+@compiler-type-ts-in-place states that types are preserved after in-place compilation, given $tau_1 -> tau_2 eq.delta teff(tau_1,mteff,tau_2)$. <compiler-type-ts-in-place-closed> extends the theorem for closed program.
 
 #theorem(numbering: "1.1", title: "In-Place Compiler Type Preservation")[
 
@@ -166,7 +174,7 @@ Translation #T1 establishes a direct correspondence between contract monitors an
 
 We define another type-directed compiler judgement $compile(type(Gamma,e,tau),e')$ reads "under context $Gamma$ expression $e in langc$ derives type $tau$ and compiles into $e' in lange$ without installing handler". We refer to this compiler as "no-handler compiler". Flat contract compilation rule is adjusted from the in-place compiler to remove the handler installation as in #rn("Compile-NoH-Flat"). Rules #rn("Compile-NoH-Func") and #rn("Compile-NoH-Dep") both mirror the in-place compiler. Because this compiler produces extra effect. The compiled output can only be type-able if it declares effects $effs(heffcheck)$ into lambdas as in #rn("Compile-NoH-Lambda"). This is a lazy effort compilation, but typing in #lange allows.
 
-Types from #langc moves into #lange must be modified. Because lambdas are added with effects, $effs(heffcheck)$, it is required that some function types are also added the effects. Finding the correct function type that required changing during compilation is hard, therefore the compiler performs type conversion for every type migration. The type conversion is defined using operator $dot^*$ over types $tau in langc$ that converts into $tau in lange$. The operator is also used for context $Gamma$ as well, where every bindings' types are converted. In short this is a recursive function over types, where $(tau_1 -> tau_2)^* eq.delta teff(tau_1^*,effs(heffcheck),tau_2^*)$ is the only important rule adding functions with effects $effs(heffcheck)$. The full type conversion rules are defined in @type-conversion.
+Lambdas are added with effects, $effs(heffcheck)$, it is required that some function types are also added the effects. Types from #langc moves into #lange must be modified. Finding the correct function that required changing during compilation is hard, therefore the compiler performs type conversion for every type migration. The type conversion is defined using operator $dot^*$ over types $tau in langc$ that converts into $tau in lange$. The operator is also used for context $Gamma$ as well, where every bindings' types are converted. In short this is a recursive function over types, where $(tau_1 -> tau_2)^* eq.delta teff(tau_1^*,effs(heffcheck),tau_2^*)$ is the only important rule adding functions with effects $effs(heffcheck)$. The full type conversion rules are defined in @type-conversion.
 
 #figure(caption: [Selective No-Handler Compiler Rule])[
 #rule-set(

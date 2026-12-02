@@ -169,6 +169,7 @@
 
 #let rn(r) = $mono(#r)$
 #let T1 = rn("T1")
+#let T1s = $rn("T1")_s$
 #let T2 = rn("T2")
 #let T3 = rn("T3")
 #let rel(e) = $accent(#e, tilde)$

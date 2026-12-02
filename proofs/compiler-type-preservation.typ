@@ -178,56 +178,79 @@ By induction on structure of $compile(type(Gamma,e,tau),e')$.
 ]
 
 #proof(of: <compiler-type-ts-in-place>)[
-  Similarly to @compiler-type-ts, except that it does not need type conversion, and adapts for flat contract. The signature for $heffcheck$ removes the effect annotation because every flat contract has its own handler.
+  By induction on $compile(type(Gamma,e,tau),e',m:l)$, similarly to
+  @compiler-type-ts, without type conversion and with the empty effect
+  $mteff$. The flat contract case is as follows.
 
-$
-Sigma(heffcheck) = {effcheck : forall alpha. tuple(blab, tuple(alpha -> boolt, alpha)) -> alpha}
-$
+  - Case $e = mon(k,l,j,flat(e_1),e_2)$
 
+    Let $Delta = Gamma\,l:blab\,e:teff(alpha,mteff,boolt)\,v:alpha\,k:teff(alpha,mteff,tau)$.
 
-- Case #prooftree(rule(
-      $compile(type(Gamma,e_1,tau -> boolt), e_3,m:l)$,
-      $compile(type(Gamma,e_2,tau), e_4,m:l)$,
-      $compile(type(Gamma,mon(k,l,j,flat(e_1),e_2),tau), apply(handler(heffcheck,m:s), (lambda \_ : unit. apply(perform(effcheck, tau: tau^*), tuple(k, tuple(e_3, e_4))))),m:l)$,
+    #derivation((
+      ($type(Delta,apply(e,v),boolt,eff:mteff)$, rn("T-E-App")),
+      ($type(Delta,apply(k,v),tau,eff:mteff)$, rn("T-E-App")),
+      ($type(Delta,eblame(l),tau,eff:mteff)$, rn("T-E-Error")),
+      ($type(Delta,ife(apply(e,v),apply(k,v),eblame(l)),tau,eff:mteff)$, rn("T-If")),
+      ($type(Gamma,h1(effcheck),forall alpha. teff(tuple(blab,tuple(teff(alpha,mteff,boolt),alpha)),mteff,teff((teff(alpha,mteff,tau)),mteff,tau)),type:"val")$, [#rn("T-E-Abs"), #rn("T-E-TAbs")]),
+      ($type(Gamma,(d : h1),tau,type:"ops",eff:heffcheck | mteff)$, rn("T-E-Ops-Deep")),
     ))
 
-  #derivation((
-    ($type(Gamma, e_3, tau -> boolt, eff: mteff)$, "I.H."),
-    ($type(Gamma, e_4, tau, eff: mteff)$, "I.H."),
-    ($type(Gamma, apply(perform(effcheck, tau: tau), tuple(k, tuple(e_3, e_4))), tau, eff: heffcheck)$, []),
-    ($type(Gamma, apply(handler(heffcheck,m:s), (lambda \_ : unit. apply(perform(effcheck, tau: tau^*), tuple(k, tuple(e_3, e_4))))), tau, eff:mteff)$, []),
-  ))
-]
+    #derivation((
+      ($type(Gamma,e_3,teff(tau,mteff,boolt),eff:mteff)$, [I.H.]),
+      ($type(Gamma,e_4,tau,eff:mteff)$, [I.H.]),
+      ($type(Gamma,perform(effcheck,tau:tau,eff:mteff),teff(tuple(blab,tuple(teff(tau,mteff,boolt),tau)),hc,tau),type:"val")$, rn("T-E-Perform")),
+    ))
 
+    #prooftree(rule(
+      $type(Gamma,e_3,teff(tau,mteff,boolt),eff:hc)$,
+      $type(Gamma,e_4,tau,eff:hc)$,
+      $type(Gamma,apply(perform(effcheck,tau:tau,eff:mteff),tuple(k,tuple(e_3,e_4))),tau,eff:hc)$,
+    ))
+
+    Given these premises,
+
+    #derivation((
+      ($type(Gamma,perform(effcheck,tau:tau,eff:mteff),teff(tuple(blab,tuple(teff(tau,mteff,boolt),tau)),hc,tau),eff:hc)$, rn("T-E-Val")),
+      ($type(Gamma,k,blab,eff:hc)$, rn("T-E-Label")),
+      ($type(Gamma,e_3,teff(tau,mteff,boolt),eff:hc)$, [Given]),
+      ($type(Gamma,e_4,tau,eff:hc)$, [Given]),
+      ($type(Gamma,tuple(e_3,e_4),tuple(teff(tau,mteff,boolt),tau),eff:hc)$, rn("T-Tuple")),
+      ($type(Gamma,tuple(k,tuple(e_3,e_4)),tuple(blab,tuple(teff(tau,mteff,boolt),tau)),eff:hc)$, rn("T-Tuple")),
+      ($type(Gamma,apply(perform(effcheck,tau:tau,eff:mteff),tuple(k,tuple(e_3,e_4))),tau,eff:hc)$, rn("T-E-App")),
+      ($type(Gamma,handle(h1,apply(perform(effcheck,tau:tau,eff:mteff),tuple(k,tuple(e_3,e_4))),m:d,eff:mteff),tau,eff:mteff)$, rn("T-E-Handle")),
+    ))
+
+]
 
 #lemma(title: "Perform Type")[
 
-  If $type(Gamma, e_1, teff(tau,hc,boolt), eff: hc)$ and $type(Gamma, e_2, tau, eff: hc)$ then
+  If $effcheck : forall alpha. tuple(blab,tuple(teff(alpha,hc,boolt),alpha)) -> alpha in Sigma(heffcheck)$, $type(Gamma, e_1, teff(tau,hc,boolt), eff: hc)$, and $type(Gamma, e_2, tau, eff: hc)$ then
 
-  $type(Gamma, apply(perform(effcheck, tau: tau), tuple(k, tuple(e_1, e_2))), tau, eff: hc)$.
+  $type(Gamma, apply(perform(effcheck, tau: tau, eff: mteff), tuple(k, tuple(e_1, e_2))), tau, eff: hc)$.
 ] <compiler-type-ts-perform>
 
 #proof(of: <compiler-type-ts-perform>)[
   #derivation((
-    ($type(Gamma, perform(effcheck, tau: tau), teff(tuple(blab, tuple(teff(tau,hc,boolt), tau)), hc, tau), type: "val")$,
+    ($type(Gamma, perform(effcheck, tau: tau, eff: mteff), teff(tuple(blab, tuple(teff(tau,hc,boolt), tau)), hc, tau), type: "val")$,
       [#rn("T-E-Perform"), $alpha := tau, epsilon := mteff$]),
-    ($type(Gamma, perform(effcheck, tau: tau), teff(tuple(blab, tuple(teff(tau,hc,boolt), tau)), hc, tau), eff: hc)$,
+    ($type(Gamma, perform(effcheck, tau: tau, eff: mteff), teff(tuple(blab, tuple(teff(tau,hc,boolt), tau)), hc, tau), eff: hc)$,
       rn("T-E-Val")),
     ($type(Gamma, k, blab, eff: hc)$, rn("T-E-Label")),
     ($type(Gamma, e_1, teff(tau,hc,boolt), eff: hc)$, "Given"),
     ($type(Gamma, e_2, tau, eff: hc)$, "Given"),
     ($type(Gamma, tuple(e_1, e_2), tuple(teff(tau,hc,boolt), tau), eff: hc)$, rn("T-Tuple")),
     ($type(Gamma, tuple(k, tuple(e_1, e_2)), tuple(blab, tuple(teff(tau,hc,boolt), tau)), eff: hc)$, rn("T-Tuple")),
-    ($type(Gamma, apply(perform(effcheck, tau: tau), tuple(k, tuple(e_1, e_2))), tau, eff: hc)$, rn("T-E-App")),
+    ($type(Gamma, apply(perform(effcheck, tau: tau, eff: mteff), tuple(k, tuple(e_1, e_2))), tau, eff: hc)$, rn("T-E-App")),
   ))
 ]
 
 == Translation #rn("T1") Type Equivalence
 
 #proof(of: <t1-type-preservation>)[
-  #derivation((
-    ($type(dot.op, e', tau)$, [@compiler-type-ts-in-place]),
-  ))
+  This result cannot yet be concluded from @compiler-type-ts-in-place: as
+  discussed there, the in-place compiler theorem is not established for the
+  stated shallow handler and empty effect. The signature stated here also uses
+  an empty predicate effect rather than the $hc$ required by that compiler.
 ]
 
 == Translation #rn("T2") Type Equivalence

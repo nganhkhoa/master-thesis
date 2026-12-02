@@ -9,6 +9,8 @@
 #import "models/language.typ": langc, lange
 #import "utils.typ": load-bib
 
+#import "contents/abstract.typ": abstract
+
 #show: nuthesis.with(
   title: "An Exploration of Contract Checking as Effects",
   author: "Anh Khoa Nguyen",
@@ -18,9 +20,7 @@
   graduation-month: "December",
   graduation-year: 2026,
 
-  abstract: [
-    Contracts checking can be turned into effects and handled with handlers.
-  ],
+  abstract: abstract,
 
   // acknowledgements: [
 
@@ -74,7 +74,9 @@
 
 #include "proofs/effects.typ"
 
-#include "proofs/compiler-typesoundness.typ"
-#include "proofs/compiler-local.typ"
-#include "proofs/compiler.typ"
+#include "proofs/compiler-type-preservation.typ"
+#include "proofs/compiler-local-deep.typ"
+#include "proofs/compiler-deep.typ"
 #include "proofs/compiler-shallow.typ"
+
+#include "proofs/compiler-local-shallow.typ"

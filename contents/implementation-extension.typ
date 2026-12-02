@@ -13,7 +13,7 @@
 
 #show: no-ref
 
-= An Extension to the OCaml Implementation
+= An Extension to the OCaml Implementation <chapter-implementation-extend>
 
 In this chapter we extend the OCaml contract system described in the previous chapter. The extension includes contracts for boxes and vectors, a contract system supporting contract states, a contract system for disabling contract checking, and contracts for effects. All extension are added either by providing new attribute(s) and adapt the rewritter, or by providing new abstraction(s) in the library `Conteff_lib`.
 
