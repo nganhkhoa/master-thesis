@@ -1,4 +1,4 @@
-name: Build thesis PDFs and deploy GitHub Pages
+name: Build thesis and slides PDFs and deploy GitHub Pages
 
 on:
   push:
@@ -45,7 +45,7 @@ jobs:
               raise SystemExit(f'{font} is not Noto Sans Math with the 𝒞 glyph')
           PY
 
-      - name: Build thesis, models, and proofs
+      - name: Build thesis, slides, models, and proofs
         shell: bash
         run: |
           set -euo pipefail
@@ -53,9 +53,10 @@ jobs:
 
           # Absolute imports such as "/setup.typ" are rooted at the repository.
           typst compile --root . main.typ build/default.pdf
+          typst compile --root . slides/main.typ build/slides.pdf
 
           # Publish every model/proof that compiles. Drafts must not prevent the
-          # site from deploying; main.typ above remains the required build.
+          # site from deploying; the thesis and slides remain required builds.
           while IFS= read -r -d '' source; do
             output="build/${source%.typ}.pdf"
             mkdir -p "$(dirname "$output")"
