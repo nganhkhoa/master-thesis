@@ -39,10 +39,10 @@
   stroke: (x: none, y: 0.5pt + nu-purple-30),
   [I. Motivation and thesis], [2],
   [II. Formal languages], [16],
-  [III. Two compilers], [27],
-  [IV. Three translations and their guarantees], [37],
-  [V. OCaml implementation and extensions], [49],
-  [VI. Conclusion], [61],
+  [III. Two compilers], [29],
+  [IV. Three translations], [39],
+  [V. OCaml implementation and extensions], [50],
+  [VI. Conclusion], [62],
 )
 
 // ---------------------------------------------------------------------------
@@ -309,14 +309,19 @@ Two questions:
 )))
 
 #grid(
-  columns: (auto, 1fr),
+  columns: (1fr, auto),
   gutter: 1.5em,
   align: horizon,
-  [$apply(lambda x. e, v) stepx e[x:=v]$ #h(0.5em) #muted[S-App] \ #rulebox(prooftree(rule(name: [Step], $e_1 stepx e_2$, $E[e_1] step E[e_2]$)))],
-  [#text(size: 0.8em)[
-    $ife(trueb, e_1, e_2) stepx e_1$ #h(0.4em) #muted[S-If-True] \
-    $ife(falseb, e_1, e_2) stepx e_2$ #h(0.4em) #muted[S-If-False]
-  ]],
+  [#text(size: 0.8em, grid(
+    columns: (auto, auto, auto, auto),
+    column-gutter: 0.45em,
+    row-gutter: 0.25em,
+    align: (right, center, left, left),
+    [$apply(lambda x. e, v)$], [$stepx$], [$e[x:=v]$], muted[S-App],
+    [$ife(trueb, e_1, e_2)$], [$stepx$], [$e_1$], muted[S-If-True],
+    [$ife(falseb, e_1, e_2)$], [$stepx$], [$e_2$], muted[S-If-False],
+  ))],
+  [#text(size: 0.8em)[#rulebox(prooftree(rule(name: [Step], $e_1 stepx e_2$, $E[e_1] step E[e_2]$)))]],
 )
 
 #small[$step1$ is the reflexive transitive closure of $step$.]
@@ -352,6 +357,24 @@ $mon(k,l,j,kappa,e)$: a *monitor* checks $e$ against $kappa$.
 
 Labels Parties: $k$ server (provides the value), $l$ client (uses it), $j$ contract owner.
 
+== #langc: judgments and stepping
+
+*Typing judgments:* $type(Gamma,e,tau)$ and $type(Gamma,kappa,con(tau))$
+
+Under $Gamma$, expression $e$ has type $tau$; contract $kappa$ protects values of type $tau$.
+
+#v(0.6em)
+#align(center, text(size: 0.8em, grid(
+  columns: (auto, auto, auto), gutter: 1.3em,
+  prooftree(rule(name: [Step-C-Base], $e_1 stepx e_2$, $e_1 cstepx e_2$)),
+  prooftree(rule(name: [Step-C], $e_1 cstepx e_2$, $E[e_1] cstep E[e_2]$)),
+  prooftree(rule(name: [Step-C-Blame], $E != square.stroked$, $E[blame(k,j)] cstep blame(k,j)$)),
+)))
+
+#small[$cstep1$ is the reflexive transitive closure of $cstep$.]
+
+Base redexes are also contract redexes. A contract redex steps inside an evaluation context; blame propagates out of a nonempty context.
+
 == #langc: checking flat contracts
 
 #align(center, grid(
@@ -362,15 +385,6 @@ Labels Parties: $k$ server (provides the value), $l$ client (uses it), $j$ contr
   [$check(k, j, trueb, v)$], [$cstepx$], [$v$], muted[Check-True],
   [$check(k, j, falseb, v)$], [$cstepx$], [$blame(k,j)$], muted[Check-False],
 ))
-
-#align(center, text(size: 0.8em, grid(
-  columns: (auto, auto, auto), gutter: 1.3em,
-  prooftree(rule(name: [Step-C-Base], $e_1 stepx e_2$, $e_1 cstepx e_2$)),
-  prooftree(rule(name: [Step-C], $e_1 cstepx e_2$, $E[e_1] cstep E[e_2]$)),
-  prooftree(rule(name: [Step-C-Blame], $E != square.stroked$, $E[blame(k,j)] cstep blame(k,j)$)),
-)))
-
-#small[$cstep1$ is the reflexive transitive closure of $cstep$.]
 
 A flat check runs the predicate, then returns the value or blames $k$.
 
@@ -438,6 +452,25 @@ $handler(h,m:m)$ is a value, $handle(h,e,m:m)$ is an expression. Deep $d$ or Sha
 
 $eblame(k)$ is added to simulate contracts blaming.
 
+== #lange: judgments and stepping
+
+#let effctx = $Sigma ; Gamma$
+*Typing judgment:* $type(effctx,e,tau,eff:epsilon)$
+
+$Sigma$ is the global effect signature and $Gamma$ the variable context; $e$ has type $tau$ and effect $epsilon$. Because $Sigma$ is fixed, we omit it and write $type(Gamma,e,tau,eff:epsilon)$.
+
+#v(0.6em)
+#align(center, text(size: 0.8em, grid(
+  columns: (auto, auto, auto), gutter: 1.3em,
+  prooftree(rule(name: [Step-E-Base], $e_1 stepx e_2$, $e_1 estepx e_2$)),
+  prooftree(rule(name: [Step-E], $e_1 estepx e_2$, $E[e_1] estep E[e_2]$)),
+  prooftree(rule(name: [Step-E-Error], $E != square.stroked$, $E[eblame(p)] estep eblame(p)$)),
+)))
+
+#small[$estep1$ is the reflexive transitive closure of $estep$.]
+
+Base redexes are also effect-language redexes. Effect redexes step inside evaluation contexts; errors propagate out of a nonempty context.
+
 == #lange: recursive reduction
 
 A recursive value $mu x : tau . v$ only replaces occurences of itself during application.
@@ -465,16 +498,6 @@ A recursive value $mu x : tau . v$ only replaces occurences of itself during app
   [$apply(handler(h, m: m, eff: epsilon), v)$], [$estepx$], [$handle(h, apply(v,unit), m: m, eff: epsilon)$], muted[Step-E-Handler],
   [$handle(h, v, m: m, eff: epsilon)$], [$estepx$], [$v$], muted[Step-E-Return],
 ))
-
-#v(0.6em)
-#align(center, text(size: 0.8em, grid(
-  columns: (auto, auto, auto), gutter: 1.3em,
-  prooftree(rule(name: [Step-E-Base], $e_1 stepx e_2$, $e_1 estepx e_2$)),
-  prooftree(rule(name: [Step-E], $e_1 estepx e_2$, $E[e_1] estep E[e_2]$)),
-  prooftree(rule(name: [Step-E-Error], $E != square.stroked$, $E[eblame(p)] estep eblame(p)$)),
-)))
-
-#small[$estep1$ is the reflexive transitive closure of $estep$.]
 
 - $handler(h,m:m)$ is a function: give it a thunk and it runs the thunk under $h$.
 - Handle frame is removed if it contains a value.
@@ -589,8 +612,9 @@ $
 )))
 ]
 
-- Each flat check becomes a perform, wrapped *right there* in its own handler.
+- Each flat check becomes a perform, wrapped *right there* in its own handler#footnote("Handle expression is used for formal proof, interchangable with handler expression.").
 - The effect is raised and handled in the same place, so nothing escapes.
+- Handler is *deep*.
 
 == In-place compiler: wrapper rules
 
@@ -639,7 +663,8 @@ $
 
 - Same as the in-place compiler, but flat checks only perform.
 - Someone else must handle $effcheck$ later.
-- Every function may now perform $heffcheck$, so types change:
+- Every function may now perform $heffcheck$, so types change.
+- Define type conversion#footnote([$Gamma^*$ recursively applies to type of bindings]) operator $dot^*$:
 
 $
 (tau_1 -> tau_2)^* eq.delta teff(tau_1^*, hc, tau_2^*)
@@ -666,7 +691,7 @@ $
 
 - Flat checks perform, with no handler around them.
 - Every lambda declares that it may perform $heffcheck$.
-- Function and dependent rules mirror the in-place compiler.
+- Function and dependent rules mirror the in-place compiler (with type conversion).
 
 == No-handler compiler: type preservation
 
