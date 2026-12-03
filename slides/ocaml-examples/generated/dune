@@ -1,0 +1,3 @@
+(executables
+ (names flat function_contract dependent dependent_args containers state identity_effect effect_higher_order)
+ (libraries conteff.lib))
