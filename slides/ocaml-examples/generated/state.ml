@@ -50,16 +50,7 @@ let __conteff_mon_process_1 __conteff_neg3 =
             __conteff_pred4 __conteff_x7))
 let process __conteff_a8 = __conteff_mon_process_1 "external" __conteff_a8
   [@@warning "-32"]
-let () =
-  __conteff_contract_states_run
-    (fun () ->
-       List.iter
-         (fun input ->
-            try
-              Printf.printf "%d -> %d\n" input
-                ((__conteff_mon_process_1 "State") input)
-            with
-            | Contract.Blame _ ->
-                Printf.printf
-                  "%d -> rejected (smaller than previous accepted input)\n"
-                  input) [1; 3; 3; 2; 5])
+let main () =
+  Printf.printf "good: %d\n%!" ((__conteff_mon_process_1 "State.main") 3);
+  (let _ = (__conteff_mon_process_1 "State.main") 2 in ())
+let () = __conteff_contract_states_run (fun () -> main ())

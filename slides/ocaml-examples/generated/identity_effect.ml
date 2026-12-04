@@ -1,10 +1,8 @@
-open Conteff_lib
 type _ Effect.t +=  
   | Identity: int -> int Effect.t 
-let identity n = Effect.perform (Identity n)
 let input_in_range n = (0 <= n) && (n <= 20)
 let output_in_range n = (10 <= n) && (n <= 30)
-let __conteff_raw_checked_2 n = identity n
+let __conteff_raw_checked_2 n = Effect.perform (Identity n)
 let __conteff_mon_checked_1 __conteff_neg3 =
   let __conteff_pred4 = input_in_range in
   let __conteff_pred5 = output_in_range in
@@ -40,17 +38,12 @@ let handle_identity body =
                      Effect.Deep.continue k n))
            | _ -> None)
     }
-let scenario n =
-  Printf.printf "Input %d\n" n;
-  (try
-     let result =
-       handle_identity
-         (fun () ->
-            (__conteff_mon_checked_1 "Identity_effect.scenario.result") n) in
-     Printf.printf "  result: %d\n" result
-   with
-   | Contract.Blame { party; contract } ->
-       Printf.printf "  blame: %s (%s)\n" party contract)
-let () =
-  Conteff_lib.Contract.run_deep
-    (fun () -> scenario 5; scenario 10; scenario 15; scenario 20; scenario 25)
+let main () =
+  Printf.printf "good: %d\n%!"
+    (handle_identity
+       (fun () -> (__conteff_mon_checked_1 "Identity_effect.main") 15));
+  (let _ =
+     handle_identity
+       (fun () -> (__conteff_mon_checked_1 "Identity_effect.main") 5) in
+   ())
+let () = Conteff_lib.Contract.run_deep (fun () -> main ())

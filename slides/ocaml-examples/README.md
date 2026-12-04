@@ -1,6 +1,6 @@
 # Runnable OCaml slide examples
 
-These are complete programs corresponding to the OCaml examples in the defense slides. They use the **local** `impl/` project's `conteff` PPX and `conteff.lib`; no installed copy of the library is required. `state.ml`, `identity_effect.ml`, and `effect_higher_order.ml` are adapted from the corresponding examples in `impl/examples/` and include the handlers and entry points omitted from the slides.
+These are complete programs corresponding to the OCaml examples in the defense slides. They use the **local** `impl/` project's `conteff` PPX and `conteff.lib`; no installed copy of the library is required. `state.ml`, `identity_effect.ml`, and `effect_higher_order.ml` are adapted from the corresponding examples in `impl/examples/`.
 
 Requirements: the OCaml 5 and Dune environment and dependencies required by `impl/` (see `impl/README.md`). From the repository root, run all examples:
 
@@ -15,18 +15,20 @@ Or run one, for example:
 ./slides/ocaml-examples/run.sh effect_higher_order
 ```
 
-The script temporarily copies these files into a fresh directory under `impl/`, builds and runs them in that Dune project, and removes the temporary source directory even on failure. Dune may retain build artifacts under `impl/_build/`. The source examples here remain independent of the staging copy.
+The script temporarily copies these files into a fresh directory under `impl/`, builds and runs them in that Dune project, and removes the temporary source directory even on failure. Dune may retain build artifacts under `impl/_build/`. The source examples here remain independent of the staging copy. The flat, function, dependent, tuple, box, vector, state, and effect examples deliberately end with an uncaught blame exception; the script checks the expected blame party and continues. Running those executables directly exits nonzero.
 
 | File | Slide example |
 |---|---|
 | `flat.ml` | Named and inline flat predicates |
-| `function_contract.ml` | Function domain and range |
-| `dependent.ml` | Dependent contract using `dep` |
-| `dependent_args.ml` | Same contract using `dep_args` |
-| `containers.ml` | Tuple, box, and vector contracts |
+| `function_contract.ml` | Higher-order callback with domain and range checks |
+| `dependent.ml` | Higher-order callback with a dependent result contract using `dep` |
+| `dependent_args.ml` | Higher-order callback with two dependent arguments using `dep_args` |
+| `tuple.ml` | Tuple contract on a function and a value |
+| `box_contract.ml` | Box write contract |
+| `vector_contract.ml` | Vector write contract |
 | `state.ml` | Nondecreasing input state |
 | `identity_effect.ml` | Effect request and response checks |
-| `effect_higher_order.ml` | Function-valued effect request and response |
+| `effect_higher_order.ml` | Function-valued effect request and response; four independently executed blame scenarios |
 
 ## PPX-generated OCaml
 

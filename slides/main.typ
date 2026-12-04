@@ -1,6 +1,7 @@
 // MS thesis defense slides.
 // Build from the repository root: typst compile --root . slide/main.typ
 #import "nu-theme.typ": *
+#import "@preview/touying:0.6.1": pause
 #import "@preview/fletcher:0.5.8" as fletcher: diagram, node, edge
 #import "@preview/simplebnf:0.1.2": *
 #import "@preview/curryst:0.6.0": rule, prooftree, rule-set
@@ -38,17 +39,17 @@
   inset: (x: 0.7em, y: 0.48em),
   stroke: (x: none, y: 0.5pt + nu-purple-30),
   [I. Motivation and thesis], [2],
-  [II. Formal languages], [16],
-  [III. Two compilers], [29],
-  [IV. Three translations], [39],
-  [V. OCaml implementation and extensions], [50],
-  [VI. Conclusion], [62],
+  [II. Formal languages], [17],
+  [III. Two compilers], [34],
+  [IV. Three translations], [44],
+  [V. OCaml implementation and extensions], [55],
+  [VI. Conclusion], [70],
 )
 
 // ---------------------------------------------------------------------------
 = I. Motivation and thesis
 
-== A program
+== An example program
 
 A function that receives a number and returns a string.
 
@@ -60,15 +61,9 @@ compute(input) {
 
 - What may `input` be? What will `compute` give back?
 
-== Types describe some behavior
+#pause
 
-#code[```
-compute(input: number) -> string {
-  return format(input)
-}
-```]
-
-The signature restricts the input to numbers and the result to strings.
+- The signature restricts the input to numbers and the result to strings.
 
 #note[Types are a *specification*: a description of the behavior we want.]
 
@@ -83,10 +78,11 @@ What if we want more?
 - `input` must be between `0` and `100`.
 - The result must be at most `10` characters long.
 - The result must contain only letters.
+- ...
 
 These examples require more information than this type signature provides.
 
-== So programmers write assertions
+== Programmers write assertions
 
 #code[```
 compute(input: number) -> string {
@@ -182,28 +178,30 @@ process(compute1)   // meets the contract
 process(compute2)   // meets the contract
 ```]
 
-On input `7`, they return `"ID7"` and `"[7]"`. A bad input would blame `process`. A bad result would blame the supplied function.
+On input `7`, they return `"ID7"` and `"[7]"`.
 
-== Following the higher-order contract
+On input `10`, they return `"ID10"` and `"[10]"`. Contract on `compute_func` fails and blames `process`.
 
-#align(center, scale(65%, reflow: true, diagram(
-  spacing: (2.6em, 2.1em),
-  node-stroke: 1pt + nu-purple,
-  node-corner-radius: 5pt,
-  node-inset: 0.55em,
-  node((0, 1), [*process* \ calls `compute_func(7)`], fill: nu-purple-10),
-  node((2, 1), [*Input contract* \ `0 ≤ input ≤ 9`], fill: white),
-  node((4, 0), [*compute1* \ returns `"ID7"`], fill: nu-purple-10),
-  node((4, 2), [*compute2* \ returns `"[7]"`], fill: nu-purple-10),
-  node((6, 1), [*Result contract* \ three characters], fill: white),
-  edge((0, 1), (2, 1), "-|>", label: [`7`]),
-  edge((2, 1), (4, 0), "-|>"),
-  edge((2, 1), (4, 2), "-|>"),
-  edge((4, 0), (6, 1), "-|>"),
-  edge((4, 2), (6, 1), "-|>"),
-)))
+// == Following the higher-order contract
 
-#note[`process` supplies either function. Each call checks the input before the function runs and the result afterward.]
+// #align(center, scale(65%, reflow: true, diagram(
+//   spacing: (2.6em, 2.1em),
+//   node-stroke: 1pt + nu-purple,
+//   node-corner-radius: 5pt,
+//   node-inset: 0.55em,
+//   node((0, 1), [*process* \ calls `compute_func(7)`], fill: nu-purple-10),
+//   node((2, 1), [*Input contract* \ `0 ≤ input ≤ 9`], fill: white),
+//   node((4, 0), [*compute1* \ returns `"ID7"`], fill: nu-purple-10),
+//   node((4, 2), [*compute2* \ returns `"[7]"`], fill: nu-purple-10),
+//   node((6, 1), [*Result contract* \ three characters], fill: white),
+//   edge((0, 1), (2, 1), "-|>", label: [`7`]),
+//   edge((2, 1), (4, 0), "-|>"),
+//   edge((2, 1), (4, 2), "-|>"),
+//   edge((4, 0), (6, 1), "-|>"),
+//   edge((4, 2), (6, 1), "-|>"),
+// )))
+
+// #note[`process` supplies either function. Each call checks the input before the function runs and the result afterward.]
 
 == Hypothesis · Checking is an effect
 
@@ -224,6 +222,32 @@ On input `7`, they return `"ID7"` and `"[7]"`. A bad input would blame `process`
   edge((5, 1.5), (2, 1.5), "-|>"),
   edge((5, 1.5), (5, 2.85), "-|>"),
 )))
+
+// == A runtime verification perspective
+
+// #align(center, scale(68%, reflow: true, diagram(
+//   spacing: (2.35em, 1.7em),
+//   node-stroke: 1pt + nu-purple,
+//   node-corner-radius: 5pt,
+//   node-inset: 0.55em,
+//   node((0, 0), [Program runs], fill: nu-purple-10),
+//   node((2, 0), [Program emits \ an event], fill: nu-purple-10),
+//   node((5, 0), [Monitor compares trace \ to specification], fill: white),
+//   node((5, 1.5), [Monitor produces \ a verdict], fill: nu-purple-10),
+//   node((2, 1.5), [No violation \ Continue monitoring], fill: rgb("#e1f3ec"), stroke: 1pt + rgb("#009E73")),
+//   node((5, 2.85), [Violation \ Report or react], fill: rgb("#fde8e1"), stroke: 1pt + effect-color),
+//   edge((0, 0), (2, 0), "-|>"),
+//   edge((2, 0), (5, 0), "-|>", label: small[execution event]),
+//   edge((5, 0), (5, 1.5), "-|>"),
+//   edge((5, 1.5), (2, 1.5), "-|>"),
+//   edge((5, 1.5), (5, 2.85), "-|>"),
+// )))
+
+// #note[
+//   Very similar. *Can contracts help implement such monitoring?*
+
+//   If only we understanding the relationship between contracts and effects.
+// ]
 
 == How do we argue this formally?
 
@@ -326,6 +350,19 @@ Two questions:
 
 #small[$step1$ is the reflexive transitive closure of $step$.]
 
+== #langb: type safety
+
+#thm[Theorem 2.1 (1): Preservation][
+  If $type(dot,e,tau)$ and $e step e'$, then $type(dot,e',tau)$.
+]
+
+#v(0.6em)
+#thm[Theorem 2.1 (2): Progress][
+  If $type(dot,e,tau)$, then $e$ is a value or $e step e'$ for some $e'$.
+]
+
+#note[A well-typed closed #langb program does not get stuck.]
+
 == #langc: syntax
 
 #align(center, text(size: 0.72em, grid(
@@ -373,7 +410,31 @@ Under $Gamma$, expression $e$ has type $tau$; contract $kappa$ protects values o
 
 #small[$cstep1$ is the reflexive transitive closure of $cstep$.]
 
-Base redexes are also contract redexes. A contract redex steps inside an evaluation context; blame propagates out of a nonempty context.
+== #langc: type safety
+
+#thm[Theorem 2.2 (1): Preservation][
+  If $type(dot,e,tau)$ and $e cstep e'$, then $type(dot,e',tau)$.
+]
+
+#v(0.6em)
+#thm[Theorem 2.2 (2): Progress][
+  If $type(dot,e,tau)$, then $e$ is a value, $e = blame(k,j)$, or $e cstep e'$ for some $e'$.
+]
+
+#note[A well-typed closed #langc program either blame or does not get stuck.]
+
+== #langc: contract erasure
+
+#let erase(e) = $"erase"(#e)$
+Erasure removes monitors recursively, including their contracts:
+
+$ erase(mon(k,l,j,kappa,e)) = erase(e) $
+
+#thm[Theorem 2.3: Contract Erasure][
+  If $e' = erase(e)$ and $e cstep1 b$, then $e' step1 b$.
+]
+
+#note[Contracts does not interfere with correct execution.]
 
 == #langc: checking flat contracts
 
@@ -389,6 +450,10 @@ Base redexes are also contract redexes. A contract redex steps inside an evaluat
 A flat check runs the predicate, then returns the value or blames $k$.
 
 $check(k,j,e,v)$ abstract contract checking procedure $e$ on value $v$.
+
+#note[
+  If flat contract blames, it blames the `server` party (blames itself).
+]
 
 == #langc: higher-order contracts
 
@@ -435,7 +500,7 @@ $check(k,j,e,v)$ abstract contract checking procedure $e$ on value $v$.
   bnf(
     Prod($v$, {
       Or[$... | lambda^epsilon x : tau. e | Lambda alpha^k. v$][]
-      Or[$mu x : tau. v$][recursion]
+      Or[$mu x : tau. v$][]
       Or[$handler(h, m: m, eff: epsilon)$][]
       Or[$perform(op, tau: tau, eff: epsilon)$][]
     }),
@@ -459,6 +524,8 @@ $eblame(k)$ is added to simulate contracts blaming.
 
 $Sigma$ is the global effect signature and $Gamma$ the variable context; $e$ has type $tau$ and effect $epsilon$. Because $Sigma$ is fixed, we omit it and write $type(Gamma,e,tau,eff:epsilon)$.
 
+$mteff$ means no effect. And $tau_1 -> tau_2 eq.delta teff(tau_1,mteff,tau_2)$.
+
 #v(0.6em)
 #align(center, text(size: 0.8em, grid(
   columns: (auto, auto, auto), gutter: 1.3em,
@@ -469,7 +536,24 @@ $Sigma$ is the global effect signature and $Gamma$ the variable context; $e$ has
 
 #small[$estep1$ is the reflexive transitive closure of $estep$.]
 
-Base redexes are also effect-language redexes. Effect redexes step inside evaluation contexts; errors propagate out of a nonempty context.
+- An error aborts the whole program, like $blame(k,j)$ in #langc.
+
+== #lange: type safety
+
+For a closed program with no unhandled effects:
+
+#thm[Theorem 2.5: Preservation][
+  If $type(dot,e,tau,eff:mteff)$ and $e estep e'$, then $type(dot,e',tau,eff:mteff)$.
+]
+
+#v(0.6em)
+#thm[Theorem 2.4: Progress][
+  If $type(dot,e,tau,eff:mteff)$, then $e$ is a value, $e = eblame(p)$, or $e estep e'$ for some $e'$.
+]
+
+#note[
+  A well-typed closed #lange program either throw error or does not get stuck.
+]
 
 == #lange: recursive reduction
 
@@ -501,7 +585,6 @@ A recursive value $mu x : tau . v$ only replaces occurences of itself during app
 
 - $handler(h,m:m)$ is a function: give it a thunk and it runs the thunk under $h$.
 - Handle frame is removed if it contains a value.
-- An error aborts the whole program, like $blame(k,j)$ in #langc.
 
 == #lange: deep and shallow perform
 
@@ -523,7 +606,7 @@ A recursive value $mu x : tau . v$ only replaces occurences of itself during app
 
 - $op in.not bop(E)$: no closer handler in $E$ handles $op$.
 - *Deep*: the continuation $k$ reinstalls the handler.
-- *Shallow*: the handler is used once; $k$ runs without it.
+- *Shallow*: the handler is used once.
 
 == Observable results
 
@@ -616,7 +699,7 @@ $
 - The effect is raised and handled in the same place, so nothing escapes.
 - Handler is *deep*.
 
-== In-place compiler: wrapper rules
+== In-place compiler: function and dependent contracts
 
 #text(size: 0.85em)[
 #rulebox(prooftree(rule(
@@ -643,7 +726,7 @@ $
 
 == In-place compiler: type preservation
 
-#thm[Theorem (In-Place Compiler Type Preservation)][
+#thm[Theorem 3.1 (In-Place Compiler Type Preservation)][
   If $compile(type(Gamma,e,tau),e',m:l)$, then $type(Gamma,e',tau,eff:mteff)$.
 
   With $effcheck : forall alpha. tuple(blab, tuple(teff(alpha,mteff,boolt),alpha)) -> alpha in Sigma(heffcheck)$
@@ -658,12 +741,12 @@ $
 #thm[Judgment][
   $compile(type(Gamma,e,tau),e')$
 
-  "under $Gamma$, $e in langc$ has type $tau$ and compiles to $e' in lange$ *without installing handlers*."
+  "Under context $Gamma$, $e in langc$ has type $tau$ and compiles to $e' in lange$ *without installing handlers*."
 ]
 
 - Same as the in-place compiler, but flat checks only perform.
-- Someone else must handle $effcheck$ later.
-- Every function may now perform $heffcheck$, so types change.
+- Where to install a handler for $effcheck$?
+- Every function may now perform $heffcheck$, so types change. Which one?
 - Define type conversion#footnote([$Gamma^*$ recursively applies to type of bindings]) operator $dot^*$:
 
 $
@@ -695,14 +778,14 @@ $
 
 == No-handler compiler: type preservation
 
-#thm[Theorem (No-Handler Compiler Type Preservation)][
+#thm[Theorem 3.5 (No-Handler Compiler Type Preservation)][
   If $compile(type(Gamma,e,tau),e')$, then $type(Gamma^*,e',tau^*,eff:hc)$.
 
   With $effcheck : forall alpha. tuple(blab, tuple(teff(alpha,hc,boolt),alpha)) -> alpha in Sigma(heffcheck)$
 ]
 
 - Types are preserved *up to conversion* $dot^*$.
-- The output may perform $heffcheck$: it is not yet a complete program.
+- The compiled expression may perform $heffcheck$: not a well-typed closed program.
 - The predicate may itself perform checks, so its type carries $hc$ too.
 
 // ---------------------------------------------------------------------------
@@ -714,11 +797,11 @@ $
   $T1(e) = e' quad "where" compile(type(dot,e,tau),e',m:l)$
 ]
 
-#thm[Theorem (T1 Type Preservation)][
+#thm[Theorem 3.3 (T1 Type Preservation)][
   If $type(dot,e,tau)$ and $T1(e) = e'$, then $type(dot,e',tau,eff:mteff)$.
 ]
 
-#thm[Theorem (T1 Observable Semantics Equivalence)][
+#thm[Theorem 3.4 (T1 Observable Semantics Equivalence)][
   If $T1(e) = e'$ and $e cstep1 r$, then $e' estep1 rel(r)$.
 ]
 
@@ -787,6 +870,8 @@ $
   $
 ]
 
+#pause
+
 #note[Fix: *reinstall* handler at predicate application]
 
 == #T2 · Whole-program deep handling
@@ -805,13 +890,13 @@ $
 
 == Translation #T2: theorems
 
-#thm[Theorem (T2 Type Preservation)][
+#thm[Theorem 3.7 (T2 Type Preservation)][
   If $type(dot,e,tau)$ and $T2(e) = e'$, then $type(dot,e',tau^*,eff:mteff)$.
 
   With $effcheck : forall alpha. tuple(blab, tuple(teff(alpha,hc,boolt),alpha)) -> alpha in Sigma(heffcheck)$
 ]
 
-#thm[Theorem (T2 Observable Semantics Equivalence)][
+#thm[Theorem 3.8 (T2 Observable Semantics Equivalence)][
   If $T2(e) = e'$ and $e cstep1 r$, then $e' estep1 rel(r)$.
 ]
 
@@ -833,7 +918,9 @@ $
 
   $"target" = "Perform"(k,e_2',trueb)$
 
-  $compile(type(dot,"source",boolt),"target")$  #h(1em) $type(dot,"target",boolt,eff:hc)$
+  $compile(type(dot,"source",boolt),"target")$
+
+  $type(dot,"target",boolt,eff:hc)$
 
   With a predicate-only *shallow* handler:
   $
@@ -870,6 +957,8 @@ $
   $
 ]
 
+#pause
+
 #note[Fix: *reinstall* handler over the whole if/else]
 
 == #T3 · Whole-program shallow handling
@@ -883,19 +972,18 @@ $
 ]
 
 - Shallow: the handler is gone after one $effcheck$.
-- The clause reinstalls $hcheck$ around the rest: predicate *and* continuation.
 - The wrapper installs the first handler.
 - Handler reinstall itself on invocation.
 
 == Translation #T3: theorems
 
-#thm[Theorem (T3 Type Preservation)][
+#thm[Theorem 3.9 (T3 Type Preservation)][
   If $type(dot,e,tau)$ and $T3(e) = e'$, then $type(dot,e',tau^*,eff:mteff)$.
 
   With $effcheck : forall alpha. tuple(blab, tuple(teff(alpha,hc,boolt),alpha)) -> alpha in Sigma(heffcheck)$
 ]
 
-#thm[Theorem (T3 Observable Semantics Equivalence)][
+#thm[Theorem 3.10 (T3 Observable Semantics Equivalence)][
   If $T3(e) = e'$ and $e cstep1 r$, then $e' estep1 rel(r)$.
 ]
 
@@ -954,139 +1042,73 @@ OCaml 5 has *effect handlers*. A *rewriter* (ppx, a compile-time source transfor
 
 == OCaml example: flat contracts
 
-#code[```ocaml
-open Conteff_lib
-let positive x = x > 0
-
-let%contract_main () =
-  let[@contract positive] a = 5 in                 (* identifier *)
-  let[@contract (fun x -> x mod 2 = 0)] b = 8 in  (* function *)
-  ignore (a, b);
-  try let[@contract positive] invalid = -1 in ignore invalid
-  with Contract.Blame _ -> ()                     (* rejected *)
-```]
+#text(size: 0.85em)[#code[#raw("(* flat.ml *)\n" + read("ocaml-examples/flat.ml"), lang: "ocaml", block: true)]]
 
 == OCaml example: function contracts
 
-#code[```ocaml
-open Conteff_lib
-let positive x = x > 0
+#text(size: 0.85em)[#code[#raw("(* function_contract.ml *)\n" + read("ocaml-examples/function_contract.ml"), lang: "ocaml", block: true)]]
 
-let%contract_main () =
-  let[@contract positive @-> positive] identity x = x in
-  ignore (identity 5);                  (* succeeds *)
-  try ignore (identity 0)
-  with Contract.Blame _ -> ()          (* bad argument *)
-```]
+#small[The callback must return a three-character string. The bad callback returns `"wrong7"`.]
 
 == OCaml example: dependent contracts
 
-#code[```ocaml
-open Conteff_lib
-let positive x = x > 0
+#text(size: 0.85em)[#code[#raw("(* dependent.ml *)\n" + read("ocaml-examples/dependent.ml"), lang: "ocaml", block: true)]]
 
-let%contract_main () =
-  let[@contract dep positive (fun x -> fun r -> r = x + 1)]
-      successor x = x + 1 in
-  ignore (successor 5);                 (* returns 6 *)
-  try ignore (successor 0)
-  with Contract.Blame _ -> ()          (* bad argument *)
-```]
+#small[The callback must return `"ID"` followed by its input; `"[7]"` fails despite having length three.]
 
 == OCaml: dependent contracts · `dep_args`
 
-#code[```ocaml
-open Conteff_lib
-let positive x = x > 0
+#text(size: 0.85em)[#code[#raw("(* dependent_args.ml *)\n" + read("ocaml-examples/dependent_args.ml"), lang: "ocaml", block: true)]]
 
-let%contract_main () =
-  let[@contract dep_args [(x, positive)] (fun x -> fun r -> r = x + 1)]
-      successor x = x + 1 in
-  ignore (successor 5);                 (* returns 6 *)
-  try ignore (successor 0)
-  with Contract.Blame _ -> ()          (* bad argument *)
-```]
+#small[`y` must exceed `x`, and the callback result must include both inputs in order.]
 
-== Beyond the model: tuples, boxes, vectors
+== Beyond the model: tuple contracts
 
-#text(size: 0.76em)[#code[```ocaml
-open Conteff_lib
-let is_pos x = x > 0
-let is_neg x = x < 0
-let%contract_main () =
-  let[@contract ((Contract.any @-> is_neg), is_neg)] pair =
-    (fun () -> 1), -1 in
-  let f, _ = pair in
-  (try ignore (f ()) with Contract.Blame _ -> ());     (* bad result *)
-  let[@contract box is_pos] b = Box.create 1 in
-  (try Box.set b (-1) with Contract.Blame _ -> ());  (* bad write *)
-  let[@contract vector is_pos] v = Vector.create 3 1 in
-  (try Vector.set v 2 (-4) with Contract.Blame _ -> ())
-```]]
+#text(size: 0.9em)[#code[#raw("(* tuple.ml *)\n" + read("ocaml-examples/tuple.ml"), lang: "ocaml", block: true)]]
 
-#small[
-- Tuple contracts split the tuple and monitor each side.
-- `Box` and `Vector` are records of `get` / `set` functions. Contracts wrap the functions.
-// - Rebuilding the OCaml record can change equality. Racket's runtime chaperones preserve the protected value's identity #cite(<strickland2012chaperones>).
-]
+#small[The first component must return a negative value; it returns `1` instead.]
+
+== Beyond the model: box contracts
+
+#text(size: 0.9em)[#code[#raw("(* box_contract.ml *)\n" + read("ocaml-examples/box_contract.ml"), lang: "ocaml", block: true)]]
+
+#small[The client is blamed for writing a nonpositive value to the protected box.]
+
+== Beyond the model: vector contracts
+
+#text(size: 0.9em)[#code[#raw("(* vector_contract.ml *)\n" + read("ocaml-examples/vector_contract.ml"), lang: "ocaml", block: true)]]
+
+#small[The client is blamed for writing a nonpositive value to the protected vector.]
 
 == Beyond the model: contracts with state
 
-#text(size: 0.8em)[#code[```ocaml
-[%%contract_states let previous : int option = None]
+#text(size: 0.68em)[#code[#raw("(* state.ml *)\n" + read("ocaml-examples/state.ml"), lang: "ocaml", block: true)]]
 
-let nondecreasing input =
-  match [%contract_get_previous] with
-  | Some previous when input < previous -> false
-  | _ -> [%contract_set_previous (Some input)]; true
+- Inspired by Trace Contracts @cameron2023trace.
 
-let[@contract nondecreasing @-> Contract.any] process input = input * 2
+== Effect contracts: request and response
 
-let () = [%contract_main_states] (... [1; 3; 3; 2; 5] ...)  (* 2 is rejected *)
-```]]
+#let identity-lines = read("ocaml-examples/identity_effect.ml").split("\n")
+#text(size: 0.68em)[#code[#raw(
+  "(* identity_effect.ml *)\n" + identity-lines.slice(0, 9).join("\n")
+  + "\n(* handle_identity: effect handler omitted *)\n\n"
+  + identity-lines.slice(18).join("\n"), lang: "ocaml", block: true,
+)]]
 
-- Each state gets a *get* and a *set* effect.
-- The main wrapper installs and handles them.
-- Inspired by trace contracts #cite(<cameron2023trace>).
+== Effect contracts: higher-order effects
 
-== Beyond the model: contracts for effects
+#let exchange-lines = read("ocaml-examples/effect_higher_order.ml").split("\n")
+#text(size: 0.67em)[#code[#raw(
+  "(* effect_higher_order.ml *)\n" + exchange-lines.slice(0, 11).join("\n")
+  + "\n\n(* Handler: Exchange (func, input) -> func input; return (fun x -> 3) *)\n\n"
+  + exchange-lines.at(12) + "  (* bad callback result: blame main *)\n"
+  + exchange-lines.at(13) + "  (* bad returned result: blame run2 *)\n"
+  + exchange-lines.at(14) + "  (* bad callback input: blame run3 *)\n"
+  + exchange-lines.at(15) + "  (* bad returned input: blame main *)",
+  lang: "ocaml", block: true,
+)]]
 
-#text(size: 0.8em)[#code[```ocaml
-type _ Effect.t += Identity : int -> int Effect.t
-let input_in_range n = 0 <= n && n <= 20
-let output_in_range n = 10 <= n && n <= 30
-
-let[@effect_contract Identity (input_in_range |> output_in_range)] checked n =
-  Effect.perform (Identity n)
-
-scenario 5   (* input passes, output fails *)
-scenario 25  (* input fails *)
-```]]
-
-- Adapts *Main-Effect Contracts* of effectful contracts #cite(<cameron2024effectful>).
-- Adds an intercepting handler
-
-    `{ eff x -> check_domain x; let r = invoke eff; check_codomain r; resume r; }`.
-
-- Nested effect contracts: inputs checked inner to outer, outputs outer to inner.
-
-== Effect contracts: contracts for effects, continue
-
-#text(size: 0.75em)[#code[```ocaml
-type _ Effect.t += Exchange : (int -> int) -> (int -> int) Effect.t
-let positive n = n > 0
-let even n = n mod 2 = 0
-
-let[@effect_contract Exchange
-      ((positive @-> even) |> (positive @-> even))]
-    checked (request_result, response_argument) =
-  let callback _ = request_result in
-  let response = Effect.perform (Exchange callback) in
-  response response_argument
-```]]
-
-- Higher-order contracts for effect input/output
-- Possible because contracts create wrappers.
+#small[Each run is independent.]
 
 == Effectful contract capabilities
 
@@ -1139,7 +1161,7 @@ With state and effect contracts, the implementation covers the capabilities list
 - An enclosing state handler could coordinate checks across all three designs. Its scope and interaction with checking remain open.
 
 #note[
-  Fuzzy term: centralized handler.
+  Centralized handler is _fuzzy_.
 
   - #T3 case is a centralized handler?
   - State handlers make all contracts execute under a single context, centralized?
@@ -1155,12 +1177,14 @@ With state and effect contracts, the implementation covers the capabilities list
 == Future directions
 
 - Expressiveness proof, #T1 in-place handler is a promising candidate.
+  - #lange+monitors compiles to #lange with in-place compiler
 - Contract-Handler Contracts OCaml implementation.
 - Translation from $mono("EFFECTS")$ by @cameron2024effectful to #lange.
+// - Blame Correctness and Monitor Completeness
 
 = References
 
-== 
+==
 
 #text(size: 0.72em)[
   #bibliography("/refs.bib", style: "chicago-author-date", title: none)
