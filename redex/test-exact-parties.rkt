@@ -16,17 +16,17 @@
     [(? list?) (ormap source-blame e)]
     [_ #f]))
 (define (source-result p)
-  (match (apply-reduction-relation* ->contracts (term (,p ())))
-    [(list (list e _)) (match (source-blame e) [#f e] [party `(blame ,party)])]
+  (match (apply-reduction-relation* ->contracts p)
+    [(list e) (match (source-blame e) [#f e] [party `(blame ,party)])]
     [other `(unexpected ,other)]))
 (define (target-result result)
   (match result
-    [(list (list `(blame (party ,party)) _)) `(blame ,(string->symbol party))]
-    [(list (list e _)) e]
+    [(list `(blame (party ,party))) `(blame ,(string->symbol party))]
+    [(list e) e]
     [other `(unexpected ,other)]))
 (define (local-run p)
   (define compiled (term (local:run-compiler ,p)))
-  (apply-reduction-relation* ->effects (term (,compiled ()))))
+  (apply-reduction-relation* ->effects compiled))
 
 (module+ test
   (define runners

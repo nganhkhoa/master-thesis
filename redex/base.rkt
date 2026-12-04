@@ -8,34 +8,29 @@
          (t e e) (e e)
          (injl e) (injr e)
          (o e ...)
-         (if e e e)
-         (new e) (get e) (set e e))
+         (if e e e))
 
   (o ::= add sub mul div pow
          and or not
          pos? neg? zero?
          lt lte gt gte eq neq)
 
-  (v ::= n b x (λ x τ e) (t v v) unit loc)
+  (v ::= n b x (λ x τ e) (t v v) unit)
 
   (E ::= hole
          (E e) (v E)
          (t E e) (t v E)
          (injl E) (injr E)
          (o v ... E e ...)
-         (if E e e)
-         (new E) (get E) (set E e) (set v E))
+         (if E e e))
 
-  (τ ::= bool num (τ -> τ) (t τ τ) unit (ref τ))
+  (τ ::= bool num (τ -> τ) (t τ τ) unit)
 
   (n ::= integer)
   (b ::= true false)
   (x ::= variable-not-otherwise-mentioned)
 
-  (loc ::= variable-not-otherwise-mentioned)
-
   (Γ ::= ((x τ) ...))
-  (σ ::= ((loc v) ...))
 
   #:binding-forms
   (λ x τ e #:refers-to x))
@@ -48,21 +43,6 @@
 (define-metafunction Base
   lookup : Γ x -> τ
   [(lookup ((x_1 τ_1) ... (x τ) (x_2 τ_2) ...) x) τ])
-
-;; Memory Store
-(define-metafunction Base
-  extend-store : σ loc v -> σ
-  [(extend-store ((loc_1 v_1) ...) loc v)
-   ((loc v) (loc_1 v_1) ...)])
-
-(define-metafunction Base
-  lookup-store : σ loc -> v
-  [(lookup-store ((loc_1 v_1) ... (loc v) (loc_2 v_2) ...) loc) v])
-
-(define-metafunction Base
-  update-store : σ loc v -> σ
-  [(update-store ((loc_1 v_1) ... (loc v_old) (loc_2 v_2) ...) loc v_new)
-   ((loc_1 v_1) ... (loc v_new) (loc_2 v_2) ...)])
 
 (define-metafunction Base
   op-type : o -> ((τ ...) τ)
@@ -120,9 +100,8 @@
   [----------- "T-Unit"
    (⊢ Γ unit unit)]
 
-  ;; Locations type-check identically to variables
   [(where τ (lookup Γ x))
-   ---------------------- "T-Var/Loc"
+   ---------------------- "T-Var"
    (⊢ Γ x τ)]
 
   [(⊢ (extend Γ x τ_1) e τ_2)
@@ -154,20 +133,6 @@
    -------------------------------------- "T-Op"
    (⊢ Γ (o e ...) τ_out)]
 
-  ;; Stateful Typing Rules
-  [(⊢ Γ e τ)
-   ------------------------- "T-New"
-   (⊢ Γ (new e) (ref τ))]
-
-  [(⊢ Γ e (ref τ))
-   ------------------------- "T-Get"
-   (⊢ Γ (get e) τ)]
-
-  [(⊢ Γ e_1 (ref τ))
-   (⊢ Γ e_2 τ)
-   ------------------------- "T-Set"
-   (⊢ Γ (set e_1 e_2) unit)]
-
   ;; order matters, put this later
   [(⊢ Γ e_1 τ_1)
    (⊢ Γ e_2 τ_2)
@@ -196,44 +161,29 @@
          (delta o v ...)
          BASE-OP]
 
-    ;; states
-    [--> ((in-hole E (new v)) σ)
-         ((in-hole E loc_new) (extend-store σ loc_new v))
-         (where loc_new ,(variable-not-in (term σ) 'loc))
-         New]
-
-    [--> ((in-hole E (get loc)) σ)
-         ((in-hole E v) σ)
-         (where v (lookup-store σ loc))
-         Get]
-
-    [--> ((in-hole E (set loc v)) σ)
-         ((in-hole E unit) (update-store σ loc v))
-         Set]
-
     with
-    [(--> ((in-hole E before) σ) ((in-hole E after) σ))
+    [(--> (in-hole E before) (in-hole E after))
      (==> before after)]))
 
 (module+ test
-  ;; Recursive expressions are not part of Base.
+  ;; Recursive expressions and reference types are not part of Base.
   (test-equal (redex-match? Base e (term (μ x num x))) #f)
+  (test-equal (redex-match? Base τ (term (ref num))) #f)
+  (test-equal (redex-match? Base e (term (set x 1))) #f)
+  ;; `new` and `get` are ordinary variables, so their two-element forms
+  ;; parse as applications but have no primitive store behavior.
+  (test-equal (apply-reduction-relation ->base (term (new 1))) '())
+  (test-equal (apply-reduction-relation ->base (term (get x))) '())
+  (test-->> ->base (term ((λ new (num -> num) (new 1)) (λ x num x)))
+            (term 1))
 
   (test-->> ->base
-            (term ( (add 1 2) () ))
-            (term ( 3 () )))
+            (term (add 1 2))
+            (term 3))
 
   (test-->> ->base
-            (term ( (injl (t (add 1 2) 4)) () ))
-            (term ( 3 () )))
-
-  (test-->> ->base
-            (term ( ((λ x (ref num)
-                       ((λ _ unit (get x))
-                        (set x (add (get x) 5))))
-                     (new 10))
-                    () ))
-            (term ( 15 ((loc 15)) )))
+            (term (injl (t (add 1 2) 4)))
+            (term 3))
 
   (test-equal (judgment-holds (⊢ () (add 1 2) τ) τ)
               '(num))
@@ -245,7 +195,7 @@
               (term ((λ x (t num num) (t (injr x) (injl x))) (t 1 2))))
 
   (test-->> ->base
-          (term (((λ x (t num num) (t (injr x) (injl x))) (t 1 2)) ()))
-          (term ((t 2 1) ())))
+          (term ((λ x (t num num) (t (injr x) (injl x))) (t 1 2)))
+          (term (t 2 1)))
 
   (test-results))

@@ -65,11 +65,12 @@
          GUARD-INJ-RIGHT]
 
     with
-    [(--> ((in-hole E before) σ) ((in-hole E after) σ))
+    [(--> (in-hole E before) (in-hole E after))
      (==> before after)]))
 
-(define ->contracts*
-  (compatible-closure ->contracts Contracts E))
+;; The base relation already closes all rules over evaluation contexts.
+;; Retain the historical name as an alias, without closing a second time.
+(define ->contracts* ->contracts)
 
 ;; Experimental: (hijack e) marks a sub-expression whose compiled contract
 ;; checks should be run under a user-supplied handler instead of the default
@@ -91,7 +92,7 @@
          HIJACK-BLAME]
 
     with
-    [(--> ((in-hole E before) σ) ((in-hole E after) σ))
+    [(--> (in-hole E before) (in-hole E after))
      (==> before after)]))
 
 (module+ test
@@ -111,35 +112,35 @@
                (λ x num (add x 1)))))
 
   (test-->> ->contracts*
-    (term (((mon k l j
+    (term ((mon k l j
                 ((flat (λ x num true)) -> (flat (λ x num false)))
                 (λ x num (add x 1)))
-           10) ()))
-    (term ((blame k j) ())))
+           10))
+    (term (blame k j)))
 
   (test-->> ->contracts*
-    (term (((mon k l j
+    (term ((mon k l j
                 ((flat (λ x num true)) ->i y (flat (λ x num (zero? (sub x y)))))
                 (λ x num (add x 1)))
-           10) ()))
-    (term ((blame k j) ())))
+           10))
+    (term (blame k j)))
 
   (test-->> ->contracts-hijack
-    (term ((add (hijack (mon k l j (flat (λ x num true)) 1)) 2) ()))
-    (term (3 ())))
+    (term (add (hijack (mon k l j (flat (λ x num true)) 1)) 2))
+    (term 3))
 
   (test-->> ->contracts-hijack
-    (term ((hijack (mon k l j (flat (λ x num false)) 1)) ()))
-    (term ((blame k j) ())))
+    (term (hijack (mon k l j (flat (λ x num false)) 1)))
+    (term (blame k j)))
 
   #;(let [(traces (dynamic-require 'redex/gui 'traces))
         (reduction-steps-cutoff (dynamic-require 'redex/gui 'reduction-steps-cutoff))]
     (reduction-steps-cutoff 100)
     (traces ->contracts*
-            (term ((mon k l j (flat (λ x num true)) 2) ())))
+            (term (mon k l j (flat (λ x num true)) 2)))
 
-    (traces ->contracts* (term (((mon k l j
+    (traces ->contracts* (term ((mon k l j
                 ((flat (λ x num true)) -> (flat (λ x num false)))
                 (λ x num (add x 1)))
-           10) ()))))
+           10))))
 )

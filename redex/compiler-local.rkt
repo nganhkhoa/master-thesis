@@ -29,7 +29,6 @@
    ((translate-type C:τ_1) -> (con) (translate-type C:τ_2))]
   [(translate-type (t C:τ_1 C:τ_2))
    (t (translate-type C:τ_1) (translate-type C:τ_2))]
-  [(translate-type (ref C:τ)) (ref (translate-type C:τ))]
   [(translate-type num) num]
   [(translate-type bool) bool]
   [(translate-type unit) unit])
@@ -203,24 +202,24 @@
 ;; No recursive or global wrapper is needed: each flat monitor has a frame.
 (define (compile-and-run/local-handler source)
   (define compiled (term (run-compiler ,source)))
-  (apply-reduction-relation* ->effects (term (,compiled ()))))
+  (apply-reduction-relation* ->effects compiled))
 
 (module+ test
   ;; GUARD-FUNC blames the client for domain failures and the provider for range failures.
   ;; Passing checks resume with the original value.
   (for ([case (in-list
                (list (list (term (mon provider client site (flat (λ x num false)) 7))
-                           (term ((blame (party "provider")) ())))
+                           (term (blame (party "provider"))))
                      (list (term ((mon provider client site
                                        ((flat (λ x num false)) -> (flat (λ x num true)))
                                        (λ x num x)) 7))
-                           (term ((blame (party "client")) ())))
+                           (term (blame (party "client"))))
                      (list (term ((mon provider client site
                                        ((flat (λ x num true)) -> (flat (λ x num false)))
                                        (λ x num x)) 7))
-                           (term ((blame (party "provider")) ())))
+                           (term (blame (party "provider"))))
                      (list (term (mon provider client site (flat (λ x num true)) 7))
-                           (term (7 ())))))])
+                           (term 7))))])
     (test-equal (compile-and-run/local-handler (first case)) (list (second case))))
 
   ;; Compilation tests cover both passing and failing predicates.  A failure
@@ -327,23 +326,23 @@
   ;; Runtime regression: the local handler resolves both outcomes by itself.
   (check-equal? (compile-and-run/local-handler
                  (term (mon k l j (flat (λ x num true)) 7)))
-                (list (term (7 ()))))
+                (list (term 7)))
   (check-equal? (compile-and-run/local-handler
                  (term (mon k l j (flat (λ x num false)) 7)))
-                (list (term ((blame (party "k")) ()))))
+                (list (term (blame (party "k")))))
 
-  ;; Recursive translation covers function, product, and reference annotations.
-  (check-equal? (term (translate-type ((t (num -> bool) (ref (bool -> num))) -> (num -> num))))
-                (term ((t (num -> (con) bool) (ref (bool -> (con) num))) -> (con) (num -> (con) num))))
+  ;; Recursive translation covers function and product annotations.
+  (check-equal? (term (translate-type ((t (num -> bool) (bool -> num)) -> (num -> num))))
+                (term ((t (num -> (con) bool) (bool -> (con) num)) -> (con) (num -> (con) num))))
   (check-true (alpha-equivalent? CompilerLocalHandler
                                  (term (run-compiler (λ f (num -> bool) f)))
                                  (term (λ (con) f (num -> (con) bool) f))))
   ;; Names used by the generated handler must not capture free source variables.
   (check-equal? (compile-and-run/local-handler
                  (term ((λ h num (mon k l j (flat (λ payload num (eq payload h))) h)) 7)))
-                (list (term (7 ()))))
+                (list (term 7)))
   (check-equal? (compile-and-run/local-handler
                  (term (mon k l j
                             (t (flat (λ x num true)) (flat (λ x bool true)))
                             (t 7 true))))
-                (list (term ((t 7 true) ())))))
+                (list (term (t 7 true)))))

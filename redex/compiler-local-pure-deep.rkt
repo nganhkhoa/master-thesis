@@ -22,7 +22,7 @@
 
 ;; Experimental syntactic encoding, NOT an effect-adding translation: source
 ;; arrows (A -> B) become target arrows (A* -> () B*), recursively through
-;; arrows, tuples and references. All generated lambda/handler/perform row
+;; arrows and tuples. All generated lambda/handler/perform row
 ;; annotations are empty; 𝒞 remains the check operation name; its effect is con.
 ;; Each flat monitor evaluates its value, then its predicate, under pure
 ;; let-bound lambdas outside the handler. The (con) handler body contains only
@@ -34,7 +34,6 @@
    ((translate-type C:τ_1) -> () (translate-type C:τ_2))]
   [(translate-type (t C:τ_1 C:τ_2))
    (t (translate-type C:τ_1) (translate-type C:τ_2))]
-  [(translate-type (ref C:τ)) (ref (translate-type C:τ))]
   [(translate-type num) num]
   [(translate-type bool) bool]
   [(translate-type unit) unit])
@@ -212,7 +211,7 @@
 ;; No recursive or global wrapper is needed: each flat monitor has a frame.
 (define (compile-and-run/local-pure-deep source)
   (define compiled (term (run-compiler ,source)))
-  (apply-reduction-relation* ->effects (term (,compiled ()))))
+  (apply-reduction-relation* ->effects compiled))
 
 
 (module+ test
@@ -228,14 +227,14 @@
       [(? list?) (ormap source-blame t)]
       [_ #f]))
   (define (source-observation p)
-    (match (apply-reduction-relation* ->contracts (term (,p ())))
-      [(list (list e _)) (cond [(source-blame e) => (λ (k) `(blame ,k))]
+    (match (apply-reduction-relation* ->contracts p)
+      [(list e) (cond [(source-blame e) => (λ (k) `(blame ,k))]
                                [else e])]
       [other `(unexpected ,other)]))
   (define (target-observation p)
     (match (compile-and-run/local-pure-deep p)
-      [(list (list `(blame (party ,p)) _)) `(blame ,(string->symbol p))]
-      [(list (list e _)) e]
+      [(list `(blame (party ,p))) `(blame ,(string->symbol p))]
+      [(list e) e]
       [other `(unexpected ,other)]))
   (define (target-types e)
     (remove-duplicates (judgment-holds (⊢ ,Σ-check () ,e τ ()) τ)))
@@ -313,10 +312,10 @@
     (check-equal? (source-observation p) expected (format "source ~s" p))
     (check-equal? (target-observation p) expected (format "target ~s" p)))
 
-  ;; Recursive arrow encoding even under tuples and references.
-  (check-equal? (term (translate-type ((t (num -> bool) (ref (bool -> num)))
+  ;; Recursive arrow encoding even under tuples.
+  (check-equal? (term (translate-type ((t (num -> bool) (bool -> num))
                                        -> (num -> bool))))
-                (term ((t (num -> () bool) (ref (bool -> () num)))
+                (term ((t (num -> () bool) (bool -> () num))
                        -> () (num -> () bool))))
   (check-equal? (term (run-type ,basic)) 'num)
   ;; Check the exact two-let shape and that the handler payload refers only to

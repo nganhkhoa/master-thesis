@@ -29,7 +29,6 @@
    ((translate-type C:τ_1) -> (con) (translate-type C:τ_2))]
   [(translate-type (t C:τ_1 C:τ_2))
    (t (translate-type C:τ_1) (translate-type C:τ_2))]
-  [(translate-type (ref C:τ)) (ref (translate-type C:τ))]
   [(translate-type num) num]
   [(translate-type bool) bool]
   [(translate-type unit) unit])
@@ -203,7 +202,7 @@
 ;; No recursive or global wrapper is needed: each flat monitor has a frame.
 (define (compile-and-run/local-deep source)
   (define compiled (term (run-compiler ,source)))
-  (apply-reduction-relation* ->effects (term (,compiled ()))))
+  (apply-reduction-relation* ->effects compiled))
 
 (module* trace-support #f
   (provide nested-pass nested-fail trace)
@@ -245,14 +244,14 @@
       [(? list?) (ormap source-blame t)]
       [_ #f]))
   (define (source-observation p)
-    (match (apply-reduction-relation* ->contracts (term (,p ())))
-      [(list (list e _)) (cond [(source-blame e) => (λ (k) `(blame ,k))]
+    (match (apply-reduction-relation* ->contracts p)
+      [(list e) (cond [(source-blame e) => (λ (k) `(blame ,k))]
                                [else e])]
       [other `(unexpected ,other)]))
   (define (target-observation p)
     (match (compile-and-run/local-deep p)
-      [(list (list `(blame (party ,p)) _)) `(blame ,(string->symbol p))]
-      [(list (list e _)) e]
+      [(list `(blame (party ,p))) `(blame ,(string->symbol p))]
+      [(list e) e]
       [other `(unexpected ,other)]))
 
   (define cases
@@ -289,8 +288,8 @@
     (define compiled (term (run-compiler ,p)))
     (define shallow-compiled (term (shallow:run-compiler ,p)))
     (check-equal? (match (shallow:compile-and-run/local-handler p)
-                    [(list (list `(blame (party ,name)) _)) `(blame ,(string->symbol name))]
-                    [(list (list e _)) e]
+                    [(list `(blame (party ,name))) `(blame ,(string->symbol name))]
+                    [(list e) e]
                     [other `(unexpected ,other)]) expected
                   (format "shallow target ~s" p))
     ;; Identical lowering, modulo frame modality, including nested checks.
@@ -353,8 +352,8 @@
     (printf "~a\n" label)
     (for ([kind '(source target)])
       (define initial
-        (if (eq? kind 'source) (term (,p ()))
-            (term (,(term (run-compiler ,p)) ()))))
+        (if (eq? kind 'source) p
+            (term (run-compiler ,p))))
       (define-values (n rules last)
         (trace (if (eq? kind 'source) ->contracts ->effects) initial))
       (printf "  ~a: ~a steps; rules ~s\n  final: ~s\n" kind n rules last))))

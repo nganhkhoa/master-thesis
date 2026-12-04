@@ -29,7 +29,7 @@
 
   ;; Recursion is provided only by the value grammar below.
   (e ::= v (t e e) (e e) (injl e) (injr e) (o e ...)
-         (if e e e) (new e) (get e) (set e e)
+         (if e e e)
          ;; surface
          (λ ε x τ e) ;; added epsilon here
          (e τ)
@@ -102,10 +102,6 @@
   [(bop (injl E)) (bop E)]
   [(bop (injr E)) (bop E)]
   [(bop (o v ... E e ...)) (bop E)]
-  [(bop (new E)) (bop E)]
-  [(bop (get E)) (bop E)]
-  [(bop (set E e)) (bop E)]
-  [(bop (set v E)) (bop E)]
   [(bop (blame E)) (bop E)]
   [(bop (if E e_1 e_2)) (bop E)]
 
@@ -164,7 +160,6 @@
   [(types-equiv? bool bool) #true]
   [(types-equiv? unit unit) #true]
   [(types-equiv? party party) #true]
-  [(types-equiv? (ref τ_1) (ref τ_2)) (types-equiv? τ_1 τ_2)]
   [(types-equiv? α α) #true]
 
   ;; Arrow types (The important one!)
@@ -193,7 +188,6 @@
     [`(,a -> ,_ ,b) (append (free-type-vars a) (free-type-vars b))]
     [`(,a -> ,b) (append (free-type-vars a) (free-type-vars b))]
     [`(t ,a ,b) (append (free-type-vars a) (free-type-vars b))]
-    [`(ref ,a) (free-type-vars a)]
     [(? symbol? a) (if (member a '(num bool unit party)) '() (list a))]
     [_ '()]))
 (define-judgment-form Effects
@@ -365,20 +359,6 @@
    -------------------------------------- "T-Op"
    (⊢ Σ Γ (o e ...) τ_out ε)]
 
-  ;; Stateful Typing Rules
-  [(⊢ Σ Γ e τ ε)
-   ------------------------- "T-New"
-   (⊢ Σ Γ (new e) (ref τ) ε)]
-
-  [(⊢ Σ Γ e (ref τ) ε)
-   ------------------------- "T-Get"
-   (⊢ Σ Γ (get e) τ ε)]
-
-  [(⊢ Σ Γ e_1 (ref τ) ε)
-   (⊢_check Σ Γ e_2 τ ε)
-   ------------------------- "T-Set"
-   (⊢ Σ Γ (set e_1 e_2) unit ε)]
-
   [(⊢ Σ Γ e_1 τ_1 ε)
    (⊢ Σ Γ e_2 τ_2 ε)
    ---------------------------------- "T-E-Tuple"
@@ -482,12 +462,12 @@
 
     ;; A completed blame aborts all surrounding frames, including handlers.
     ;; Excluding hole makes the terminal blame configuration irreducible.
-    [--> ((in-hole E (blame (party p))) σ) ((blame (party p)) σ)
+    [--> (in-hole E (blame (party p))) (blame (party p))
      (side-condition (not (equal? (term E) (term hole))))
      BLAME-PROPAGATE]
 
     with
-    [(--> ((in-hole E before) σ) ((in-hole E after) σ))
+    [(--> (in-hole E before) (in-hole E after))
      (==> before after)]))
 
 (define-term Γ_init ())
@@ -495,6 +475,19 @@
 
 (module+ test
   (require rackunit)
+
+  ;; There is no primitive store or reference type, but operation names such
+  ;; as get and set remain available to user-defined effects.
+  (check-false (redex-match? Effects τ (term (ref num))))
+  (check-false (redex-match? Effects e (term (set x 1))))
+  (check-equal? (apply-reduction-relation ->effects (term (new 1))) '())
+  (check-true (redex-match? Effects op (term get)))
+  (check-true (redex-match? Effects op (term set)))
+  (define-term get-handler
+    ((get (Λ α (λ () x num (λ () k (num -> () num) (k x)))))))
+  (test-->> ->effects
+            (term (d-handle () get-handler (add 1 ((perform () get num) 2))))
+            (term 3))
 
   ;; Recursion is a value, restricted to arrow/forall annotations and bodies
   ;; that are values; it unfolds only in the corresponding elimination form.
@@ -507,50 +500,50 @@
   (check-true (judgment-holds (⊢_val () () rec-poly (∀ α (α -> () α)))))
   (check-false (judgment-holds (⊢_val () ()
     (μ f (num -> () num) (λ () x num true)) (num -> () num))))
-  (check-equal? (apply-reduction-relation ->effects (term (rec-id ()))) '())
-  (test-->> ->effects (term ((rec-id 7) ())) (term (7 ())))
-  (test-->> ->effects (term (((rec-poly num) 7) ())) (term (7 ())))
+  (check-equal? (apply-reduction-relation ->effects (term rec-id)) '())
+  (test-->> ->effects (term (rec-id 7)) (term 7))
+  (test-->> ->effects (term ((rec-poly num) 7)) (term 7))
   ;; Self-reference is substituted capture-avoidantly, and recursion can
   ;; itself be the body of a recursive value (including a diverging one).
   (check-true (judgment-holds (⊢_val () ()
     (μ f (num -> () num) f) (num -> () num))))
-  (define looping-rec (term (((μ f (num -> () num) f) 1) ())))
+  (define looping-rec (term ((μ f (num -> () num) f) 1)))
   (define looping-steps (apply-reduction-relation ->effects looping-rec))
   (check-equal? (length looping-steps) 1)
   (check-true (alpha-equivalent? Effects (first looping-steps) looping-rec))
   (test-->> ->effects
-    (term (((μ f (num -> () num)
-               (λ () x num (if (zero? x) 0 (f (sub x 1))))) 2) ()))
-    (term (0 ())))
+    (term ((μ f (num -> () num)
+               (λ () x num (if (zero? x) 0 (f (sub x 1))))) 2))
+    (term 0))
   ;; The recursive binder scopes over the body, not its annotation.  Test
   ;; substitution through it with a colliding free variable and type name.
   (define rec-capture-step
     (first (apply-reduction-relation ->effects
-      (term (((λ () x (num -> () num)
-                 (μ y (num -> () num) (λ () z num x))) y) ())))))
+      (term ((λ () x (num -> () num)
+                 (μ y (num -> () num) (λ () z num x))) y)))))
   (check-true (alpha-equivalent? Effects rec-capture-step
-    (term ((μ fresh (num -> () num) (λ () z num y)) ()))))
+    (term (μ fresh (num -> () num) (λ () z num y)))))
   (define rec-type-step
     (first (apply-reduction-relation ->effects
-      (term (((Λ α (μ x (α -> () α) (λ () z α x))) num) ())))))
+      (term ((Λ α (μ x (α -> () α) (λ () z α x))) num)))))
   (check-true (alpha-equivalent? Effects rec-type-step
-    (term ((μ x (num -> () num) (λ () z num x)) ()))))
+    (term (μ x (num -> () num) (λ () z num x)))))
   ;; A recursive value with a free variable under a same-named lambda must
   ;; remain free after self-unfolding.
   (define unfold-capture-step
     (first (apply-reduction-relation ->effects
-      (term (((μ f (num -> () num)
-                  (λ () y num (if true w ((λ () w num (f y)) 0)))) 1) ())))))
+      (term ((μ f (num -> () num)
+                  (λ () y num (if true w ((λ () w num (f y)) 0)))) 1)))))
   (check-true (alpha-equivalent? Effects unfold-capture-step
-    (term (((λ () y num
+    (term ((λ () y num
                (if true w ((λ () fresh num
                               ((μ f (num -> () num)
                                   (λ () y num (if true w ((λ () w num (f y)) 0)))) y)) 0)))
-            1) ()))))
+            1))))
   ;; A recursive value in an argument is passed without first unfolding it.
   (test-->> ->effects
-            (term (((λ () f (num -> () num) 9) rec-id) ()))
-            (term (9 ())))
+            (term ((λ () f (num -> () num) 9) rec-id))
+            (term 9))
 
   (define-term Σ-check
     ((con : (check -> (∀ α ((t party (t (α -> (con) bool) α)) -> () α))))))
@@ -567,12 +560,12 @@
   ;; while preserving the restricted f grammar.
   (define handler-capture-step
     (first (apply-reduction-relation ->effects
-      (term (((λ () x num
+      (term ((λ () x num
                  (d-handler () ((check (Λ α (λ () y num (λ () k num x)))))))
-              y) ())))))
-  (check-true (redex-match? Effects v (first handler-capture-step)))
+              y)))))
+  (check-true (redex-match? Effects v handler-capture-step))
   (check-true (alpha-equivalent? Effects handler-capture-step
-    (term ((d-handler () ((check (Λ α (λ () fresh num (λ () k num y)))))) ()))))
+    (term (d-handler () ((check (Λ α (λ () fresh num (λ () k num y)))))))))
   ;; Equivalent but syntactically different clause effect rows are allowed.
   (define-term check-reordered
     ((check (Λ β (λ (con other) x (t party (t (β -> (con) bool) β))
@@ -620,9 +613,9 @@
     (check-true (judgment-holds (⊢_ops/mod ,mode Σ-poly () ,clause num poly-eff ())))
     (define start (term (,handle () ,clause
                                   (add resume ((perform () poly num) 1)))))
-    (define steps (apply-reduction-relation ->effects (term (,start ()))))
+    (define steps (apply-reduction-relation ->effects (term ,start)))
     (check-equal? (length steps) 1)
-    (match-define (list (list reduct _)) steps)
+    (match-define (list reduct) steps)
     (match-define `(,_ (λ ,row ,binder num ,_)) reduct)
     (check-not-equal? binder 'resume)
     (check-equal? row (if (eq? mode 'deep) '() '(poly-eff))))
@@ -630,8 +623,8 @@
   ;; Deep operation reduction preserves typing with its outer-row continuation.
   (define deep-start (term (d-handle () poly-deep ((perform () poly num) 1))))
   (check-true (judgment-holds (⊢_check Σ-poly () ,deep-start num ())))
-  (define deep-next (first (apply-reduction-relation ->effects (term (,deep-start ())))))
-  (check-true (judgment-holds (⊢_check Σ-poly () ,(first deep-next) num ())))
+  (define deep-next (first (apply-reduction-relation ->effects (term ,deep-start))))
+  (check-true (judgment-holds (⊢_check Σ-poly () ,deep-next num ())))
 
   ;; Labels are data, not variables; labels can also be computed at run time.
   (test-equal (judgment-holds (⊢ () () (party "client") τ ()) τ) (term (party)))
@@ -649,27 +642,25 @@
   (check-true (judgment-holds (⊢_check () ()
                              ((λ () x num x) (blame (party "a"))) num ())))
   (test-->> ->effects
-            (term ((add 1 (blame (injl (t (party "client") 42)))) ()))
-            (term ((blame (party "client")) ())))
+            (term (add 1 (blame (injl (t (party "client") 42)))))
+            (term (blame (party "client"))))
   (test-->> ->effects
-            (term (((λ () label party (blame label)) (party "client")) ()))
-            (term ((blame (party "client")) ())))
+            (term ((λ () label party (blame label)) (party "client")))
+            (term (blame (party "client"))))
   (test-->> ->effects
-            (term ((blame (blame (party "inner"))) ()))
-            (term ((blame (party "inner")) ())))
+            (term (blame (blame (party "inner"))))
+            (term (blame (party "inner"))))
   (test-->> ->effects
-            (term ((d-handle () () (if true (blame (party "client")) 1)) ((cell 9))))
-            (term ((blame (party "client")) ((cell 9)))))
-  (check-equal? (apply-reduction-relation ->effects (term ((blame (party "client")) ()))) '())
+            (term (d-handle () () (if true (blame (party "client")) 1)))
+            (term (blame (party "client"))))
+  (check-equal? (apply-reduction-relation ->effects (term (blame (party "client")))) '())
   ;; Party names are constants, even when a binder has the same spelling.
   (test-->> ->effects
-            (term (((λ client num (blame (party "client"))) 7) ()))
-            (term ((blame (party "client")) ())))
+            (term ((λ client num (blame (party "client"))) 7))
+            (term (blame (party "client"))))
   (check-true (judgment-holds (⊢_check () () (blame (party "client"))
                                        (num -> () bool) (con))))
   (define-term h-dup ((dup (Λ α (λ () x α (λ () k (α -> () num) (k (add x x)))))) ))
-  (define-term h-get ((get (Λ α (λ () x α (λ () k α (λ () s num ((k s) s))))))))
-  (define-term h-set ((set (Λ α (λ () x α (λ () k α (λ () s num ((k x) s))))))))
 
   (define-term h-dummy ((dummy (Λ α (λ () x α (λ () k (α -> () num) (k x)))))))
 
@@ -807,10 +798,9 @@
       (term (num)))
 
     (test-->> ->effects
-              (term (((d-handler mteff ,h_times2)
-                      (λ (times2) x_1 unit ,main))
-                     ()))
-              (term (8 ())))
+              (term ((d-handler mteff ,h_times2)
+                      (λ (times2) x_1 unit ,main)))
+              (term 8))
     )
 
   (let* ([effects
@@ -840,20 +830,19 @@
       (term (num)))
 
     (test-->> ->effects
-              (term (((d-handler mteff ,h_times2)
+              (term ((d-handler mteff ,h_times2)
                       (λ (times2)
                         x_1 unit
                         ((d-handler (times2) ,h_times4)
-                         (λ (times4) x_2 unit ,main))))
-                     ()))
-              (term (8 ()))))
+                         (λ (times4) x_2 unit ,main)))))
+              (term 8)))
 
   ;; make sure that dummy doesn't get called
   (test-->> ->effects
-            (term ((d-handle (dup) h-dup
+            (term (d-handle (dup) h-dup
                              (d-handle (dummy) h-dummy
-                                       (add ((perform () dup num) 2) 1))) ()))
-            (term (5 ())))
+                                       (add ((perform () dup num) 2) 1))))
+            (term 5))
 
 
   (define-term h-check
@@ -864,10 +853,10 @@
 
   (test-match Effects h (term h-check))
   (test-->> ->effects
-          (term ((d-handle (check) h-check ((perform () Check α) (t 123 (t (λ () x num false) 1)))) ()))
-          (term ((blame (party "test")) ())))
+          (term (d-handle (check) h-check ((perform () Check α) (t 123 (t (λ () x num false) 1)))))
+          (term (blame (party "test"))))
 
   (test-->> ->effects
-          (term ((d-handle (check) h-check ((perform () Check α) (t 123 (t (λ () x num true) 1)))) ()))
-          (term (1 ())))
+          (term (d-handle (check) h-check ((perform () Check α) (t 123 (t (λ () x num true) 1)))))
+          (term 1))
 )

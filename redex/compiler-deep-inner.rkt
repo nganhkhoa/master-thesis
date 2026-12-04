@@ -30,8 +30,8 @@
 (define (compile-and-run p)
   (apply-reduction-relation*
    ->effects
-   (term (((wrap (translate-type (run-type ,p)))
-           (λ (con) _ unit (run-compiler ,p))) ()))))
+   (term ((wrap (translate-type (run-type ,p)))
+          (λ (con) _ unit (run-compiler ,p))))))
 
 (module* trace-support #f
   (provide nested-pass nested-fail trace)
@@ -73,14 +73,14 @@
       [(? list?) (ormap source-blame t)]
       [_ #f]))
   (define (source-observation p)
-    (match (apply-reduction-relation* ->contracts (term (,p ())))
-      [(list (list e _)) (cond [(source-blame e) => (λ (k) `(blame ,k))]
+    (match (apply-reduction-relation* ->contracts p)
+      [(list e) (cond [(source-blame e) => (λ (k) `(blame ,k))]
                                [else e])]
       [other `(unexpected ,other)]))
   (define (target-observation p [run compile-and-run])
     (match (run p)
-      [(list (list `(blame (party ,p)) _)) `(blame ,(string->symbol p))]
-      [(list (list e _)) e]
+      [(list `(blame (party ,p))) `(blame ,(string->symbol p))]
+      [(list e) e]
       [other `(unexpected ,other)]))
 
   (define cases
@@ -140,11 +140,11 @@
     (for ([kind '(source original inner)])
       (define initial
         (case kind
-          [(source) (term (,p ()))]
-          [(original) (term (((original:wrap (original:translate-type (original:run-type ,p)))
-                              (λ (con) _ unit (original:run-compiler ,p))) ()))]
-          [(inner) (term (((wrap (translate-type (run-type ,p)))
-                           (λ (con) _ unit (run-compiler ,p))) ()))]))
+          [(source) p]
+          [(original) (term ((original:wrap (original:translate-type (original:run-type ,p)))
+                             (λ (con) _ unit (original:run-compiler ,p))))]
+          [(inner) (term ((wrap (translate-type (run-type ,p)))
+                          (λ (con) _ unit (run-compiler ,p))))]))
       (define-values (n rules last)
         (trace (if (eq? kind 'source) ->contracts ->effects) initial))
       (printf "  ~a: ~a steps; rules ~s\n  final: ~s\n" kind n rules last))))

@@ -3,14 +3,14 @@
 ;; Reproduce with: racket redex/trace-handler-metrics.rkt
 ;; No traces are written or retained: only current state and maxima are kept.
 ;; A syntactic occurrence is a list headed by the indicated constructor,
-;; anywhere in the entire configuration (expression AND store), including
+;; anywhere in the expression, including
 ;; lambda/type-lambda/recursive bodies, handler clauses and continuations.
 ;; Frames in suspended continuations therefore count as syntactic, not active.
-;; The additional no-function-bodies counts traverse the same entire state but
+;; The additional no-function-bodies counts traverse the same entire expression but
 ;; omit the body (last field) of each Base/Effects λ and Λ form; their other
 ;; fields are still traversed. They do not omit μ bodies: μ unfolds as an
 ;; expression, not a function value. The counts still include non-function
-;; branches, handler clauses outside function bodies, and store contents; they
+;; branches and handler clauses outside function bodies; they
 ;; are not a reachability, liveness, allocation, or active-stack measure.
 ;; Active depth is the maximum number of dynamic handle constructors on the
 ;; path to the hole among all decompositions (in-hole E any) allowed by the
@@ -44,17 +44,17 @@
 ;; (con) thunk annotation. Deep runners infer the target result type.
 (define (initial strategy p)
   (case strategy
-    [(local-deep) (term ((local-deep:run-compiler ,p) ()))]
-    [(local-shallow) (term ((local:run-compiler ,p) ()))]
+    [(local-deep) (term (local-deep:run-compiler ,p))]
+    [(local-shallow) (term (local:run-compiler ,p))]
     [(nonlocal-shallow)
-     (term (((shallow:wrap unit)
-             (λ (con) _ unit (shallow:run-compiler ,p))) ()))]
+     (term ((shallow:wrap unit)
+            (λ (con) _ unit (shallow:run-compiler ,p))))]
     [(deep)
-     (term (((deep:wrap (deep:translate-type (deep:run-type ,p)))
-             (λ (con) _ unit (deep:run-compiler ,p))) ()))]
+     (term ((deep:wrap (deep:translate-type (deep:run-type ,p)))
+            (λ (con) _ unit (deep:run-compiler ,p))))]
     [(deep-inner)
-     (term (((inner:wrap (inner:translate-type (inner:run-type ,p)))
-             (λ (con) _ unit (inner:run-compiler ,p))) ()))]))
+     (term ((inner:wrap (inner:translate-type (inner:run-type ,p)))
+            (λ (con) _ unit (inner:run-compiler ,p))))]))
 
 (define (count-headed tree symbols #:omit-function-bodies? [omit? #f])
   ;; Traverse list elements, not successive cdr suffixes as separate nodes.
@@ -113,7 +113,7 @@
              [outside-values-peak (peak -1 0)] [outside-frames-peak (peak -1 0)]
              [active-peak (peak -1 0)] [ops 0])
     (when (> step 1000) (error 'measure "step limit exceeded: ~a" strategy))
-    (match-define (list expression store) state)
+    (define expression state)
     (define vp (update values-peak (count-headed state '(s-handler d-handler)) step))
     (define fp (update frames-peak (count-headed state '(s-handle d-handle)) step))
     (define ovp (update outside-values-peak
@@ -156,14 +156,14 @@
   (check-equal? (count-headed sample '(s-handle d-handle)) 3)
   (check-equal? (count-headed sample '(s-handle d-handle) #:omit-function-bodies? #t) 2)
   ;; Both lambda syntaxes and type abstraction suppress only their bodies;
-  ;; μ does not, and store / non-evaluation branches remain syntactic.
+  ;; μ does not, and non-evaluation branches remain syntactic.
   (define sample-state
-    (term ((t (μ x num (d-handler () ()))
-              (if true (s-handle () () 1)
-                  (λ x num (d-handle () () 2))))
-           ((0 (Λ α (d-handler () ())))
-            (1 (λ () x num (s-handler () ())))
-            (2 (d-handler () ()))))))
+    (term (t (μ x num (d-handler () ()))
+             (t (if true (s-handle () () 1)
+                    (λ x num (d-handle () () 2)))
+                (t (Λ α (d-handler () ()))
+                   (t (λ () x num (s-handler () ()))
+                      (d-handler () ())))))))
   (check-equal? (count-headed sample-state '(s-handler d-handler)) 4)
   (check-equal? (count-headed sample-state '(s-handler d-handler) #:omit-function-bodies? #t) 2)
   (check-equal? (count-headed sample-state '(s-handle d-handle)) 2)

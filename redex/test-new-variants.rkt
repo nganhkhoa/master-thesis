@@ -17,14 +17,14 @@
     [_ #f]))
 (define (observe result)
   (match result
-    [(list (list e _))
+    [(list e)
      (cond [(or (match e [`(blame ,_) #t] [_ #f])
                  (contains? (λ (x) (match x [`(blame ,_ ,_) #t] [_ #f])) e)) 'blame]
            [(first-order? e) e]
            [else 'procedure])]
     [_ (list 'unexpected result)]))
 (define (source-observation p)
-  (observe (apply-reduction-relation* ->contracts (term (,p ())))))
+  (observe (apply-reduction-relation* ->contracts p)))
 (define (inner-observation p) (observe (inner:compile-and-run p)))
 (define (local-observation p) (observe (local:compile-and-run/local-deep p)))
 

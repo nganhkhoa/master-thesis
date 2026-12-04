@@ -42,7 +42,7 @@
   [(op-type neq)  ((num num) bool)])
 
 ;; Every compiled function may execute a contract check.  Translate recursively,
-;; including function types nested inside tuples and references.
+;; including function types nested inside tuples.
 (define-metafunction CompilerLang
   translate-type : C:τ -> E:τ
   [(translate-type num) num]
@@ -50,7 +50,6 @@
   [(translate-type unit) unit]
   [(translate-type (t C:τ_1 C:τ_2))
    (t (translate-type C:τ_1) (translate-type C:τ_2))]
-  [(translate-type (ref C:τ)) (ref (translate-type C:τ))]
   [(translate-type (C:τ_1 -> C:τ_2))
    ((translate-type C:τ_1) -> (con) (translate-type C:τ_2))])
 
@@ -233,15 +232,15 @@
   (define (my-pp term)
     (pretty-format (abbreviate-term term)))
 
-  (define pp (term (((wrap (translate-type (run-type ,p)))
-                     (λ (con) _ unit (run-compiler ,p))) ())))
+  (define pp (term ((wrap (translate-type (run-type ,p)))
+                    (λ (con) _ unit (run-compiler ,p)))))
 
   (if trace-enabled
       (let [(traces (dynamic-require 'redex/gui 'traces))
             (reduction-steps-cutoff (dynamic-require 'redex/gui 'reduction-steps-cutoff))]
         (reduction-steps-cutoff 100)
         (traces ->effects pp #:pp my-pp)
-        (traces ->contracts (term (,p ()))))
+        (traces ->contracts p))
        null)
 
   (if trace-print
@@ -271,7 +270,7 @@
         (explore initial-term))
 
       (printf "Contracts Execution Trace of ~s\n" p)
-      (print-trace ->contracts (term (,p ())) 100)
+      (print-trace ->contracts p 100)
       (printf "END Contracts Execution Trace\n\n")
 
       (printf "Effects Execution Trace of ~s\n" pp)
@@ -300,7 +299,7 @@
       [`(t ,a ,b) (and (first-order? a) (first-order? b))]
       [_ #f]))
   (match result
-    [(list (list e _))
+    [(list e)
      (cond
        [(or (and source? (source-blame? e))
             (match e [`(blame ,_ ,_) #t] [`(blame ,_) #t] [`(error ,_) #t] [_ #f]))
@@ -310,7 +309,7 @@
     [_ (list 'unexpected result)]))
 
 (define (compile-check-semantics p)
-  (define source (apply-reduction-relation* ->contracts (term (,p ()))))
+  (define source (apply-reduction-relation* ->contracts p))
   (define target (compile-and-run p))
   (test-equal (observe target) (observe source #:source? #t))
   (observe source #:source? #t))
@@ -324,9 +323,9 @@
   ;; its declared effect supplies con at the call site.
   (define Σ-check
     (term ((con : (𝒞 -> (∀ α ((t party (t (α -> (con) bool) α)) -> () α)))))))
-  (check-equal? (term (translate-type (ref (t (num -> bool) (unit -> (num -> num))))))
-                (term (ref (t (num -> (con) bool)
-                              (unit -> (con) (num -> (con) num))))))
+  (check-equal? (term (translate-type (t (num -> bool) (unit -> (num -> num)))))
+                (term (t (num -> (con) bool)
+                         (unit -> (con) (num -> (con) num)))))
   (for ([example (in-list
                   (list (list (term 7) (term num))
                         (list (term (λ f (num -> bool) f))
@@ -360,17 +359,17 @@
   ;; Passing checks resume with the original value.
   (for ([case (in-list
                (list (list (term (mon provider client site (flat (λ x num false)) 7))
-                           (term ((blame (party "provider")) ())))
+                           (term (blame (party "provider"))))
                      (list (term ((mon provider client site
                                        ((flat (λ x num false)) -> (flat (λ x num true)))
                                        (λ x num x)) 7))
-                           (term ((blame (party "client")) ())))
+                           (term (blame (party "client"))))
                      (list (term ((mon provider client site
                                        ((flat (λ x num true)) -> (flat (λ x num false)))
                                        (λ x num x)) 7))
-                           (term ((blame (party "provider")) ())))
+                           (term (blame (party "provider"))))
                      (list (term (mon provider client site (flat (λ x num true)) 7))
-                           (term (7 ())))))])
+                           (term 7))))])
     (test-equal (compile-and-run (first case)) (list (second case))))
 
 

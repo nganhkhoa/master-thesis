@@ -33,7 +33,6 @@
    ((translate-type C:τ_1) -> (con) (translate-type C:τ_2))]
   [(translate-type (t C:τ_1 C:τ_2))
    (t (translate-type C:τ_1) (translate-type C:τ_2))]
-  [(translate-type (ref C:τ)) (ref (translate-type C:τ))]
   [(translate-type num) num]
   [(translate-type bool) bool]
   [(translate-type unit) unit])
@@ -100,10 +99,6 @@
    ----------------------------- "C-SetState-Indexed"
    (compile C:Γ (SetState C:n C:e) unit
             ((perform (con) E:op num) E:e))]
-
-  ;; [(where E:loc ,(term C:loc))
-  ;;  ------------------------------------ "C-LOC"
-  ;;  (compile C:Γ C:loc (ref τ) E:loc)]
 
   [(where C:Γ_new (extend C:Γ C:x C:τ_1))
    (compile C:Γ_new C:e C:τ_2 E:e_body)
@@ -271,14 +266,14 @@
   (define (my-pp term)
     (pretty-format (abbreviate-term term)))
 
-  (define pp (term (((wrap unit) (λ genericeff _ unit (run-compiler ,p))) ())))
+  (define pp (term ((wrap unit) (λ genericeff _ unit (run-compiler ,p)))))
 
   (if trace-enabled
       (let [(traces (dynamic-require 'redex/gui 'traces))
             (reduction-steps-cutoff (dynamic-require 'redex/gui 'reduction-steps-cutoff))]
         (reduction-steps-cutoff 100)
         (traces ->effects pp #:pp my-pp)
-        (traces ->contracts (term (,p ()))))
+        (traces ->contracts p))
        null)
 
   (if trace-print
@@ -308,7 +303,7 @@
         (explore initial-term))
 
       (printf "Contracts Execution Trace of ~s\n" p)
-      (print-trace ->contracts (term (,p ())) 100)
+      (print-trace ->contracts p 100)
       (printf "END Contracts Execution Trace\n\n")
 
       (printf "Effects Execution Trace of ~s\n" pp)
@@ -383,23 +378,23 @@
             (⊢_val ,Σ-check ((h ((unit -> (con) β) -> () β)))
                    ,check-clause τ) τ)
            (lambda (a b) (alpha-equivalent? Effects a b))))
-  (check-equal? (term (translate-type (ref (t (num -> bool) unit))))
-                (term (ref (t (num -> (con) bool) unit))))
+  (check-equal? (term (translate-type (t (num -> bool) unit)))
+                (term (t (num -> (con) bool) unit)))
   ;; GUARD-FUNC blames the client for domain failures and the provider for range failures.
   ;; Passing checks resume with the original value.
   (for ([case (in-list
                (list (list (term (mon provider client site (flat (λ x num false)) 7))
-                           (term ((blame (party "provider")) ())))
+                           (term (blame (party "provider"))))
                      (list (term ((mon provider client site
                                        ((flat (λ x num false)) -> (flat (λ x num true)))
                                        (λ x num x)) 7))
-                           (term ((blame (party "client")) ())))
+                           (term (blame (party "client"))))
                      (list (term ((mon provider client site
                                        ((flat (λ x num true)) -> (flat (λ x num false)))
                                        (λ x num x)) 7))
-                           (term ((blame (party "provider")) ())))
+                           (term (blame (party "provider"))))
                      (list (term (mon provider client site (flat (λ x num true)) 7))
-                           (term (7 ())))))])
+                           (term 7))))])
     (test-equal (compile-and-run (first case)) (list (second case))))
 
   ;; Each monitor form has exactly one compiler derivation, including nested
@@ -424,7 +419,7 @@
               (mon k l j ((flat (λ z num (eq z x))) ->
                           (flat (λ z num true)))
                    (λ z num z))) 7) 7)))
-   (term ((7 ()))))
+   (term (7)))
 
 
   (compile-expect 1 1)
