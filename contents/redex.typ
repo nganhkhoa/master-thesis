@@ -15,13 +15,13 @@
 
 = Executable Formal Models in Redex <chapter-redex>
 
-In this chapter, we turn the formal models for the translations into executable Redex models. These Redex models can run tests which consolidate our claim beyonds formal proofs.
+In this chapter, we turn the formal models for the translations into executable Redex models. These Redex models can run tests which consolidate our claim beyond formal proofs.
 
-First, languages #langb is defined using `(define-language Base [snip])`, and was extended into #langc by `(define-extended-language Contracts Base [snip])`, and #lange by `(define-extended-language Effects Base [snip])`.
+First, language #langb is defined using `(define-language Base [snip])`, and was extended into #langc by `(define-extended-language Contracts Base [snip])`, and #lange by `(define-extended-language Effects Base [snip])`.
 
 
 
-Effects has a effect signature mapping $Sigma$ and is defined by mapping from effect name to list of operation and their signature. Effects and operation are names and effect list $epsilon$ are list of effect names. The language uses effect list, and effect signature mapping, as well as finding operation in a handler. All finding operations are provided as metafunctions, for used in typing judgement or reduction. Effects represents a blame label as a `party` value and a failed check as `(blame e)`. Its checking judgment accepts blame at any expected result type, provided its argument has type `party`. @redex-effect-language lists selective definitions of Effects.
+Effects has an effect signature mapping $Sigma$, defined by mapping from effect names to lists of operations and their signatures. Effects and operations are names, and effect lists $epsilon$ are lists of effect names. The language uses effect lists and effect signature mappings, as well as finding operations in a handler. All finding operations are provided as metafunctions, for use in typing judgments or reduction. Effects represents a blame label as a `party` value and a failed check as `(blame e)`. Its checking judgment accepts blame at any expected result type, provided its argument has type `party`. @redex-effect-language lists selective definitions of Effects.
 
 #figure(caption: [Redex Effect language selective definitions])[
 ```redex
@@ -52,7 +52,7 @@ Effects has a effect signature mapping $Sigma$ and is defined by mapping from ef
 ] <redex-effect-language>
 
 
-Next define the type-directed compiler(s). However, Redex judgement can only work with a single language. To work around this, a union language `CompilerLanguage` is defined using `(define-union-language CompilerLanguage (C: Contracts) (E: Effects))`. In `CompilerLanguage`, referencing terms in `Contracts` is possible by prefixing `C:` and referencing terms in `Effects` is possible by prefixing `E:`. The type-directed compiler is defined as a judgement `(compile C:Γ C:x C:τ E:x)` with the mode as `(compile I I O O)`.
+Next, we define the type-directed compiler(s). However, a Redex judgment can only work with a single language. To work around this, a union language `CompilerLanguage` is defined using `(define-union-language CompilerLanguage (C: Contracts) (E: Effects))`. In `CompilerLanguage`, referencing terms in `Contracts` is possible by prefixing `C:` and referencing terms in `Effects` is possible by prefixing `E:`. The type-directed compiler is defined as a judgment `(compile C:Γ C:x C:τ E:x)` with the mode as `(compile I I O O)`.
 
 ```redex
 (define-judgment-form CompilerName
@@ -73,9 +73,9 @@ The operation payload is `(t (party p) (t predicate value))`, corresponding to a
 
 @redex-compiler-non-local lists the monitor rules from the no-handler compiler. The flat rule converts the source party `C:k` to a string, wraps it in a target `party` value, and passes it with the compiled predicate and value to `𝒞`. The function and dependent rules generate fresh variables. The dependent rule substitutes a monitored argument into the range contract.
 
-@redex-compiler-local shows the in-place compiler's flat-monitor rule. It installs a shallow handler directly around the operation. The handler extracts the party, predicate, and value from the payload. Successful check resumes with the value, while a failed check produces `(blame ...)`.
+@redex-compiler-local shows the in-place compiler's flat-monitor rule. It installs a shallow handler directly around the operation. The handler extracts the party, predicate, and value from the payload. A successful check resumes with the value, while a failed check produces `(blame ...)`.
 
-The whole-program translations instead use the deep and shallow wrappers shown in @redex-deep-compiler-wrapper and @redex-shallow-compiler-wrapper, respectively. They are defined closely to the formal model in @chapter-compiler.
+The whole-program translations instead use the deep and shallow wrappers shown in @redex-deep-compiler-wrapper and @redex-shallow-compiler-wrapper, respectively. They are defined closely following the formal model in @chapter-compiler.
 
 #figure(caption: "Compiler for a whole-program handler")[
 ```racket
