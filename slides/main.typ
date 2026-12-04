@@ -1,7 +1,7 @@
 // MS thesis defense slides.
 // Build from the repository root: typst compile --root . slide/main.typ
 #import "nu-theme.typ": *
-#import "@preview/touying:0.6.1": pause
+#import "@preview/touying:0.6.1": pause, utils
 #import "@preview/fletcher:0.5.8" as fletcher: diagram, node, edge
 #import "@preview/simplebnf:0.1.2": *
 #import "@preview/curryst:0.6.0": rule, prooftree, rule-set
@@ -34,20 +34,24 @@
 
 == Table of contents
 
-#table(
-  columns: (1fr, auto),
-  inset: (x: 0.7em, y: 0.48em),
-  stroke: (x: none, y: 0.5pt + nu-purple-30),
-  [I. Motivation and thesis], [2],
-  [II. Formal languages], [17],
-  [III. Two compilers], [34],
-  [IV. Three translations], [44],
-  [V. OCaml implementation and extensions], [55],
-  [VI. Conclusion], [70],
-)
+// Point to the first numbered slide after each section divider. Touying's
+// logical slide counter ignores overlay pages.
+#context {
+  let sections = (<motivation>, <languages>, <compilers>, <translations>, <implementation>, <conclusion>)
+  table(
+    columns: (1fr, auto),
+    inset: (x: 0.7em, y: 0.48em),
+    stroke: (x: none, y: 0.5pt + nu-purple-30),
+    ..sections.map(section => {
+      let heading = query(section).first()
+      let number = utils.slide-counter.at(heading.location()).first() + 1
+      (link(heading.location(), heading.body), link(heading.location(), str(number)))
+    }).flatten(),
+  )
+}
 
 // ---------------------------------------------------------------------------
-= I. Motivation and thesis
+= I. Motivation and thesis <motivation>
 
 == An example program
 
@@ -264,11 +268,18 @@ handler {
 
 #small[The handler answers `ask()` with `42`; `resume` continues the waiting computation `1 + ...`.]
 
-#note[This dissertation studies the relationship between *effect handlers* and *contracts*.]
 
 // ---------------------------------------------------------------------------
 == Thesis
 
+#note[What is the relationship between *effect handlers* and *contracts*?]
+
+#v(0.5em)
+Two questions:
++ Can higher-order contracts be implemented with effects and handlers, with the same observable behavior?
++ How far can the handler move away from each check, toward one handler around the program?
+
+#pause
 #v(1em)
 #block(
   width: 100%,
@@ -280,13 +291,8 @@ handler {
   ],
 )
 
-#v(0.5em)
-Two questions:
-+ Can higher-order contracts be implemented with effects and handlers, with the same observable behavior?
-+ How far can the handler move away from each check, toward one handler around the program?
-
 // ---------------------------------------------------------------------------
-= II. Formal languages
+= II. Formal languages <languages>
 
 == Three languages
 
@@ -295,15 +301,16 @@ Two questions:
   node-stroke: 1pt + nu-purple,
   node-corner-radius: 5pt,
   node-inset: 0.7em,
-  node((1, 0), [#langb \ #small[typed λ-calculus (PCF)]], fill: nu-purple-10),
-  node((0, 1), [#langc \ #small[\+ monitors, blame]]),
-  node((2, 1), [#lange \ #small[\+ effect handlers]]),
-  edge((1, 0), (0, 1), "-|>", label: [extends], label-side: right),
-  edge((1, 0), (2, 1), "-|>", label: [extends]),
+  node((1, 0), [#langb \ #small[PCF]], fill: nu-purple-10),
+  node((0, 1), [#langc \ #small[CPCF]]),
+  node((2, 1), [#lange \ #small[System $F^epsilon$]]),
+  edge((1, 0), (0, 1), "-|>", label: [\+ monitors, blame], label-side: right),
+  edge((1, 0), (2, 1), "-|>", label: [\+ effect handlers]),
   edge((0, 1), (2, 1), "=>", stroke: 2pt + effect-color, label: [#T1, #T2, #T3], label-side: right),
 ))
 
 - #langb follows PCF #cite(<gordon1977lcf>).
+- #langc follows CPCF #cite(<christos2012complete>).
 - #lange follows System $F^epsilon$ of #cite(<ningning2020effect>, form: "prose").
 == #langb: syntax and reduction
 
@@ -344,11 +351,18 @@ Two questions:
     [$apply(lambda x. e, v)$], [$stepx$], [$e[x:=v]$], muted[S-App],
     [$ife(trueb, e_1, e_2)$], [$stepx$], [$e_1$], muted[S-If-True],
     [$ife(falseb, e_1, e_2)$], [$stepx$], [$e_2$], muted[S-If-False],
+    [$injl(tuple(v_1,v_2))$], [$stepx$], [$v_1$], muted[S-Inj-Left],
+    [$injr(tuple(v_1,v_2))$], [$stepx$], [$v_2$], muted[S-Inj-Right],
   ))],
   [#text(size: 0.8em)[#rulebox(prooftree(rule(name: [Step], $e_1 stepx e_2$, $E[e_1] step E[e_2]$)))]],
 )
 
 #small[$step1$ is the reflexive transitive closure of $step$.]
+
+*Typing judgments:* $type(Gamma,e,tau)$
+
+Under context $Gamma$, expression $e$ has type $tau$.
+
 
 == #langb: type safety
 
@@ -398,7 +412,7 @@ Labels Parties: $k$ server (provides the value), $l$ client (uses it), $j$ contr
 
 *Typing judgments:* $type(Gamma,e,tau)$ and $type(Gamma,kappa,con(tau))$
 
-Under $Gamma$, expression $e$ has type $tau$; contract $kappa$ protects values of type $tau$.
+Under context $Gamma$, expression $e$ has type $tau$; contract $kappa$ protects values of type $tau$.
 
 #v(0.6em)
 #align(center, text(size: 0.8em, grid(
@@ -409,6 +423,8 @@ Under $Gamma$, expression $e$ has type $tau$; contract $kappa$ protects values o
 )))
 
 #small[$cstep1$ is the reflexive transitive closure of $cstep$.]
+
+- $blame(k,j)$ stops the program execution.
 
 == #langc: type safety
 
@@ -487,7 +503,7 @@ $check(k,j,e,v)$ abstract contract checking procedure $e$ on value $v$.
   columns: (auto, auto),
   gutter: 2em,
   bnf(
-    Prod($tau$, { Or[$... | teff(tau,epsilon,tau) | forall alpha^k. tau | #blab$][] }),
+    Prod($tau$, { Or[$... | alpha | teff(tau,epsilon,tau) | forall alpha^k. tau | #blab$][] }),
     Prod($m$, { Or[$d | s$][] }),
     Prod($e$, {
       Or[$...$][]
@@ -515,7 +531,9 @@ $mu x : tau. e$ is a value.
 
 $handler(h,m:m)$ is a value, $handle(h,e,m:m)$ is an expression. Deep $d$ or Shallow $s$.
 
-$eblame(k)$ is added to simulate contracts blaming.
+$perform(op,tau:tau)$ is a value.
+
+$eblame(k)$ is added to simulate contracts blaming, $k$ is the error message.
 
 == #lange: judgments and stepping
 
@@ -629,7 +647,7 @@ $
 ]
 
 // ---------------------------------------------------------------------------
-= III. Two compilers
+= III. Two compilers <compilers>
 
 == From monitors to effects
 
@@ -789,7 +807,7 @@ $
 - The predicate may itself perform checks, so its type carries $hc$ too.
 
 // ---------------------------------------------------------------------------
-= IV. Three translations
+= IV. Three translations <translations>
 
 == Translation #T1: in-place handlers
 
@@ -1005,7 +1023,7 @@ $
 )
 
 // ---------------------------------------------------------------------------
-= V. OCaml implementation and extensions
+= V. OCaml implementation and extensions <implementation>
 
 == Contracts as OCaml attributes
 
@@ -1134,10 +1152,10 @@ With state and effect contracts, the implementation covers the capabilities list
 )]
 
 - The prototype supports Main-Effect Contracts and uses global state.
-- Scoped Contract-Handler Contracts is unsupported.
+- Scoped Contract-Handler Contracts is unsupported#footnote([Manually place `%contract_main_states` has similar behavior.]).
 
 // ---------------------------------------------------------------------------
-= VI. Conclusion
+= VI. Conclusion <conclusion>
 
 == Contract checking as effects
 
@@ -1193,5 +1211,10 @@ With state and effect contracts, the implementation covers the capabilities list
 #nu-focus[
   Thank you
   #v(0.5em)
-  #text(size: 0.6em, weight: "regular")[Questions are welcomed.]
+  #text(size: 0.6em, weight: "regular")[
+    Questions are welcomed.
+
+    Slides: https://nganhkhoa.github.io/master-thesis/slides.pdf
+    Dissertation: https://nganhkhoa.github.io/master-thesis/default.pdf
+  ]
 ]
