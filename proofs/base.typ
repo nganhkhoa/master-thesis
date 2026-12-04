@@ -29,11 +29,11 @@
 
 = #langb Safety Theorem <proof-langb-safety>
 
-We prove type safety of #langb. The language has no mutable cells, so the store never changes and a step is just $e step e'$.
-
-Each binary operator $o in {+, -, and, or}$ has a signature $o : tau_a times tau_b -> tau_o$ (used by T-Op), with $+, - : numt times numt -> numt$ and $and, or : boolt times boolt -> boolt$.
+// Each binary operator $o in {+, -, and, or}$ has a signature $o : tau_a times tau_b -> tau_o$ (used by T-Op), with $+, - : numt times numt -> numt$ and $and, or : boolt times boolt -> boolt$.
 
 // The function $delta$ used by S-Op is total on values of the right types and returns a value of type $tau_o$.
+
+The proofs skip through the operations for numbers, boolean, and tuples. They follow the same proof idea as application $apply(e_1,e_2)$, under their own rules.
 
 == Type Safety
 
