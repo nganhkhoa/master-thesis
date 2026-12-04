@@ -15,7 +15,7 @@
 
 = An OCaml Implementation <chapter-implementation>
 
-We have chosen OCaml as a base language to implement our contract system using the translation #T2 (or #T3) as defined in @chapter-compiler. The choice was purely because of two things: OCaml 5 has support for effect handlers built-in; and OCaml has a "macro system" that can modify programs. On top of these two reasons is the author's familiarity with the language.
+We have chosen OCaml as a base language to implement our contract system using the translation #T2 (or #T3) as defined in @chapter-compiler. The language choice was purely because of two things: OCaml 5 has support for effect handlers built-in; and OCaml has a "macro system" that can modify programs. On top of these two reasons is the author's familiarity with the language. The translation choice is based on shared compiler model of #T2 and #T3, so one implementation supports both translations. Finally, #T2 is chosen because of performance reasons.
 
 == OCaml Attributes and Rewriters
 
@@ -45,7 +45,7 @@ open Conteff_lib
 
 Our rewriter supports three main types of contracts, flat, functional, and dependent. A flat contract is a *function* that takes a value and returns a boolean. The rewriter allows users to write either functions or identifiers for flat contracts. Therefore, `[@contract is_positive]` or `[@contract (fun x -> x > 0)]` or `[@contract (greater_than 10)]`, a curried function applied to an argument, are all acceptable syntax. The contract must be a function that accepts one argument and returns a boolean. Because OCaml is a typed language, the functions provided as flat contracts must satisfy the type checker.
 
-Since contracts can be nested far inside by the use of functional and dependent contracts, the structured syntax is recursive: if `c_1,c_2` are contracts, then `c_1 @-> c_2` is a functional contract and `dep c_1 (fun x -> c_2)` is a dependent contract. During the writing of contracts, for brevity, users can use identifiers for functions in-scope during compilation, instead of writing the contract code in full.
+Since contracts can be nested far inside by the use of functional and dependent contracts, the structured syntax is recursive: if `c_1,c_2` are contracts, then `c_1 @-> c_2` is a functional contract and `dep c_1 (fun x -> c_2)` is a dependent contract. // During the writing of contracts, for brevity, users can use identifiers for functions in-scope during compilation, instead of writing the contract code in full.
 
 Because OCaml is a curried-by-default language, we take that same approach to introduce contracts for multi-parameter functions. For functional contracts, the syntax is easy to read and extends to multiple parameters easily `c_1 @-> c_2 @-> ... @-> c_final`. For dependent contracts, the syntax creates a nested structure that is unnatural to the human eye. We provide a different syntax for dependent contracts that is inspired by Racket's contract macro, `[@contract dep_args [(arg_1, c_1); ...] (fun arg_1 ... -> e)]`. The new syntax is purely for human users; it will be expanded into the nested structure accordingly during the rewriting process before compiling into contract checking code. @ocaml-contract-syntax gives examples for function contracts, and dependent contracts.
 
@@ -89,3 +89,77 @@ let f, v = [%mon (any @-> is_neg, is_neg)] (fun () -> 1, -1) in
 ```
 ] <ocaml-tuple-contracts>
 
+== Usage and installation
+
+The implementation requires OCaml 5 and Dune#footnote(link("https://dune.build/")) 3.20 or later. A project must enable the `conteff` pre-processor and link its runtime. It can be installed directly from `Git`#footnote("https://git-scm.com/") using `opam`#footnote(link("https://opam.ocaml.org/")), or built from a locally obtained source.
+
+=== Installing with opam
+
+With an OCaml 5 switch already selected, pin the implementation's default `main` branch:
+
+```sh
+opam pin add conteff 'git+https://github.com/nganhkhoa/conteff.git'
+eval "$(opam env)"
+```
+
+For a separate application, use a `dune-project` containing `(lang dune 3.20)` and a `dune` file such as:
+
+```dune
+(executable
+ (name main)
+ (preprocess (pps conteff))
+ (libraries conteff.lib))
+```
+
+Where `conteff` is the installed rewriter and `conteff.lib` is the runtime library, whose OCaml module is `Conteff_lib`.
+
+=== Using a local checkout with Dune
+
+Dune can copy the project files into the project for a local copy of `conteff` repository. First, obtain through git and make sure `dune` and `ppxlib` is installed.
+
+```sh
+git clone --branch main https://github.com/nganhkhoa/conteff.git conteff
+opam install dune ppxlib
+```
+
+Assume that the `../conteff` folder points to the local copy. The below dune file sets up a program with `conteff_lib` library and `conteff_ppx` pre-processor.
+
+```dune
+(copy_files# ../conteff/src/*.ml)
+(copy_files# ../conteff/lib/*.ml)
+
+(library
+ (name conteff_lib)
+ (modules box contract contract_deep vector))
+
+(library
+ (name conteff_ppx)
+ (modules codegen lib rewriter state_rewriter syntax)
+ (kind ppx_rewriter)
+ (libraries ppxlib)
+ (ppx_runtime_libraries conteff_lib))
+
+(executable
+ (name main)
+ (modules main)
+ (preprocess (pps conteff_ppx))
+ (libraries conteff_lib))
+```
+
+
+=== A minimal program
+
+Both setup can buid the simple program below, consider using it to test if the library is setup correctly. The program should throw an error, indicating that contract `positive` runs, showing that the installation works.
+
+```ocaml
+(* main.ml
+ * runs with "dune exec ./main.exe"
+ *)
+let positive x = x > 0
+
+let main () =
+  let[@contract positive] value = 0 in
+  Printf.printf "%d\n" value
+
+let%contract_main () = main ()
+```

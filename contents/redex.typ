@@ -61,13 +61,22 @@ Next, we define the type-directed compiler(s). However, a Redex judgment can onl
   [snip])
 ```
 
-The compiler is modeled following the "homomorphic", or recursive, approach. We show the rules for compiling monitors, which are the focus of this dissertation. In the whole-program compilers, translated function types and lambda annotations include the effect row `(con)`. The annotation `()` on `perform` is the tail of the effect row: the operation's signature supplies its own effect `con`. Following the formal model, the definition of `con` is provided to the effect signature mapping $Sigma$ as:
+The compiler is modeled following the "homomorphic", or recursive, approach. We show the rules for compiling monitors, which are the focus of this dissertation. In the no-handler compiler, translated function types and lambda annotations include the effect row `(con)`. Following the formal model, the definition of `con` is provided to the effect signature mapping $Sigma$ as:
 
 ```racket
-((con : (𝒞 -> (∀ α ((t party (t (α -> (con) bool) α)) -> () α)))))
+;; in-place handler
+(define Σ-check
+  (term ((con : (𝒞 -> (∀ α ((t party (t (α -> () bool) α)) -> () α)))))))
+
+;; no-handler
+(define Σ-check
+  (term ((con : (𝒞 -> (∀ α ((t party (t (α -> (con) bool) α)) -> () α)))))))
+
+;; judgement holds uses Σ-check
+(judgment-holds (⊢ ,Σ-check () ,e τ ()) τ)
 ```
 
-Here `con` is the effect name and `𝒞` is the operation. The in-place compiler uses the same names and conservatively uses the `(con)` row for translated functions and the handler's outer row. This differs from the pure in-place presentation in the formal model.
+`con` represents the contract checking effect name $heffcheck$ and `𝒞` represents the operation name $effcheck$. The effect is annotated depending on the in-place or no-handler compiler.
 
 The operation payload is `(t (party p) (t predicate value))`, corresponding to a blame label paired with a predicate and its protected value. For the whole-program compilers, the checking signature used by the tests is:
 
@@ -77,7 +86,7 @@ The operation payload is `(t (party p) (t predicate value))`, corresponding to a
 
 The whole-program translations instead use the deep and shallow wrappers shown in @redex-deep-compiler-wrapper and @redex-shallow-compiler-wrapper, respectively. They are defined closely following the formal model in @chapter-compiler.
 
-#figure(caption: "Compiler for a whole-program handler")[
+#figure(caption: "No-handler compiler selective rules")[
 ```racket
 [(compile C:Γ C:e_1 (C:τ -> bool) E:e_1)
  (compile C:Γ C:e_2 C:τ E:e_2)
@@ -89,7 +98,6 @@ The whole-program translations instead use the deep and shallow wrappers shown i
 
 [(compile C:Γ C:e (C:τ_1 -> C:τ_2) E:e_compiled)
  (where (C:x C:x_1) ,(variables-not-in (term (C:Γ C:e C:κ_1 C:κ_2)) '(x x_1)))
-
  (compile C:Γ
           (λ C:x_1 (C:τ_1 -> C:τ_2)
             (λ C:x C:τ_1
@@ -123,7 +131,7 @@ The whole-program translations instead use the deep and shallow wrappers shown i
 ```
 ]<redex-compiler-non-local>
 
-#figure(caption: "Compiler with in-place handlers")[
+#figure(caption: "In-place compiler selective rules")[
 ```racket
 [(compile C:Γ C:e_1 (C:τ -> bool) E:e_1)
  (compile C:Γ C:e_2 C:τ E:e_2)
@@ -134,11 +142,11 @@ The whole-program translations instead use the deep and shallow wrappers shown i
                            '(payload k β)))
  ----------------------------------------------------- "C-Mon-Flat"
  (compile C:Γ (mon C:k C:l C:j (flat C:e_1) C:e_2) C:τ
-          (s-handle (con)
+          (d-handle ()
             ((𝒞
               (Λ E:α
-                (λ (con) E:x_payload (t party (t (E:α -> (con) bool) E:α))
-                  (λ (con) E:x_k (E:α -> (con) E:τ)
+                (λ () E:x_payload (t party (t (E:α -> () bool) E:α))
+                  (λ () E:x_k (E:α -> () E:τ)
                     (if ((injl (injr E:x_payload)) (injr (injr E:x_payload)))
                         (E:x_k (injr (injr E:x_payload)))
                         (blame (injl E:x_payload))))))))
