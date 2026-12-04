@@ -15,7 +15,7 @@ Or run one, for example:
 ./slides/ocaml-examples/run.sh effect_higher_order
 ```
 
-The script temporarily copies these files into a fresh directory under `impl/`, builds and runs them in that Dune project, and removes the temporary source directory even on failure. Dune may retain build artifacts under `impl/_build/`. The source examples here remain independent of the staging copy. The flat, function, dependent, tuple, box, vector, state, and effect examples deliberately end with an uncaught blame exception; the script checks the expected blame party and continues. Running those executables directly exits nonzero.
+This directory is a standalone Dune project. Its single `dune` file uses `copy_files#` to copy the local `impl/` runtime, PPX, and PPX driver sources into this project’s build tree, preserving source locations, and declares the corresponding libraries and executable. The script builds and runs the examples here; it does not stage files inside `impl/`. Build artifacts are kept in `slides/ocaml-examples/_build/`. The flat, function, dependent, tuple, box, vector, state, and effect examples deliberately end with an uncaught blame exception; the script checks the expected blame party and continues. Running those executables directly exits nonzero.
 
 | File | Slide example |
 |---|---|
@@ -32,7 +32,7 @@ The script temporarily copies these files into a fresh directory under `impl/`, 
 
 ## PPX-generated OCaml
 
-The [`generated/`](generated/) directory contains the OCaml produced by `impl/tests/expand/pp.exe` for each source example. Regenerate all snapshots after changing a source or the PPX:
+The [`generated/`](generated/) directory contains PPX-generated OCaml for each source example. The generator builds a local copy of the `impl/tests/expand/pp.ml` driver using the same `copy_files#` setup. Regenerate all snapshots after changing a source or the PPX:
 
 ```sh
 ./slides/ocaml-examples/generate.sh
@@ -45,4 +45,4 @@ To compile and run the generated output **without running the PPX again**, use:
 ./slides/ocaml-examples/run.sh --generated dependent_args
 ```
 
-Generated programs still link to the local `conteff.lib` runtime. The generated directory's Dune configuration deliberately omits the PPX preprocessing stanza.
+Generated programs still link to the copied local `conteff_lib` runtime. The generated directory's Dune configuration deliberately omits the PPX preprocessing stanza.

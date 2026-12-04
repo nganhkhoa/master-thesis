@@ -1,4 +1,25 @@
+(copy_files# ../../impl/src/*.ml)
+(copy_files# ../../impl/lib/*.ml)
+(copy_files# ../../impl/tests/expand/pp.ml)
+
+(library
+ (name conteff_lib)
+ (modules box contract contract_deep vector))
+
+(library
+ (name conteff_slide_ppx)
+ (modules codegen lib rewriter state_rewriter syntax)
+ (kind ppx_rewriter)
+ (libraries ppxlib)
+ (ppx_runtime_libraries conteff_lib))
+
+(executable
+ (name pp)
+ (modules pp)
+ (libraries conteff_slide_ppx ppxlib))
+
 (executables
  (names flat function_contract dependent dependent_args tuple box_contract vector_contract state identity_effect effect_higher_order)
- (preprocess (pps conteff))
- (libraries conteff.lib))
+ (modules flat function_contract dependent dependent_args tuple box_contract vector_contract state identity_effect effect_higher_order)
+ (preprocess (pps conteff_slide_ppx))
+ (libraries conteff_lib))

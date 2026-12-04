@@ -2,7 +2,6 @@
 set -euo pipefail
 
 here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
-impl=$(cd -- "$here/../../impl" && pwd)
 examples=(flat function_contract dependent dependent_args tuple box_contract vector_contract state identity_effect effect_higher_order)
 source_dir="$here"
 if [[ ${1:-} == --generated ]]; then
@@ -24,12 +23,11 @@ if (($# == 1)); then
   examples=("$1")
 fi
 
-# Dune discovers the local conteff PPX and conteff.lib in the impl project.
-# Stage only these sources within that project; never alter the implementations.
-stage=$(mktemp -d "$impl/slide_examples_XXXXXXXX")
-trap 'rm -rf -- "$stage"' EXIT
-cp -- "$source_dir"/*.ml "$source_dir/dune" "$stage/"
-staged_name=$(basename -- "$stage")
+# The local Dune project copies the implementation sources into its build tree.
+target_dir="."
+if [[ $source_dir == "$here/generated" ]]; then
+  target_dir="generated"
+fi
 for name in "${examples[@]}"; do
   printf '\n--- %s ---\n' "$name"
   if [[ $name == effect_higher_order ]]; then
@@ -40,7 +38,7 @@ for name in "${examples[@]}"; do
         run3) party='Effect_higher_order.run3' ;;
       esac
       printf '\n  scenario: %s\n' "$scenario"
-      if output=$(dune exec --root "$impl" "./$staged_name/$name.exe" -- "$scenario" 2>&1); then
+      if output=$(dune exec --root "$here" "./$target_dir/$name.exe" -- "$scenario" 2>&1); then
         printf '%s\n' "$output"
         echo "Expected blame for $scenario, but it exited successfully." >&2
         exit 1
@@ -68,10 +66,10 @@ for name in "${examples[@]}"; do
     *) party='' ;;
   esac
   if [[ -z $party ]]; then
-    dune exec --root "$impl" "./$staged_name/$name.exe"
+    dune exec --root "$here" "./$target_dir/$name.exe"
   else
     # These examples deliberately end with an uncaught blame exception.
-    if output=$(dune exec --root "$impl" "./$staged_name/$name.exe" 2>&1); then
+    if output=$(dune exec --root "$here" "./$target_dir/$name.exe" 2>&1); then
       printf '%s\n' "$output"
       echo "Expected blame from $name, but it exited successfully." >&2
       exit 1
