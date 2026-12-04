@@ -1,12 +1,11 @@
 #lang racket
 
-;; Characterize conservative (con)-row typing on closed programs, not
-;; runtime safety. Source types are synthesized by compile, not by a separate
-;; source typing judgment. The implementation's 𝒞 operation carries the party and a pair (predicate, value), matching the proof's
-;; labeled payload.
+;; Characterize conservative-row typing of closed shallow-compiler programs,
+;; not runtime safety.
+;; Source types are synthesized by compile, not by a separate source typing
+;; judgment. The 𝒞 payload contains a party and a pair (predicate, value).
 (require rackunit redex/reduction-semantics
-         "effects.rkt" (prefix-in compiler: "compiler-local.rkt")
-         (prefix-in deep: "compiler-local-deep.rkt"))
+         "effects.rkt" (prefix-in compiler: "compiler-local-shallow.rkt"))
 
 (define Σ-check
   (term ((con : (𝒞 -> (∀ α ((t party (t (α -> (con) bool) α)) -> () α)))))))
@@ -32,10 +31,10 @@
                               (flat (λ b bool b))) (t 1 true)))
           (term (t num bool)) (list (term (t num bool))))
 ))
-  ;; The shared checker currently rejects these nested generated frames.
-  ;; T-{S,D}-Handle checks the body under (con con); recursive handler
-  ;; checking is syntactically sensitive to that duplicate row.  These are
-  ;; expected checker failures, not evidence that the translations typecheck.
+  ;; The shallow checker currently rejects these nested generated frames.
+  ;; T-S-Handle checks the body under (con con); recursive handler checking
+  ;; is syntactically sensitive to that duplicate row. These are expected
+  ;; shallow checker failures, not evidence that those translations typecheck.
   (define nested-checker-failures
    (list
     ;; Applied functions with numeric and Boolean domains/ranges.
@@ -71,10 +70,7 @@
     (check-equal? (source-types source) (list expected-source)
                   (format "source type: ~s" source))
     (define compiled (term (compiler:run-compiler ,source)))
-    (define deep-compiled (term (deep:run-compiler ,source)))
-    (for ([target (in-list (list compiled deep-compiled))]
-          [modality (in-list '(shallow deep))])
-      (check-equal? (target-types target)
-                    (if expected-to-type? local-target-types '())
-                    (format "~a whole program (~a): ~s" modality
-                            (if expected-to-type? "typable" "known checker failure") source)))))
+    (check-equal? (target-types compiled)
+                  (if expected-to-type? local-target-types '())
+                  (format "shallow whole program (~a): ~s"
+                          (if expected-to-type? "typable" "known checker failure") source))))

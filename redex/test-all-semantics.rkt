@@ -7,7 +7,7 @@
          "contracts.rkt"
          "effects.rkt"
          (prefix-in outside: "compiler-deep.rkt")
-         (prefix-in local: "compiler-local.rkt")
+         (prefix-in local: "compiler-local-shallow.rkt")
          (prefix-in local-deep: "compiler-local-deep.rkt")
          (prefix-in shallow: "compiler-shallow.rkt"))
 
@@ -37,7 +37,7 @@
   (apply-reduction-relation* ->effects compiled))
 (define (local-observation p) (observe (local-direct-result p)))
 (define (local-deep-observation p)
-  (observe (local-deep:compile-and-run/local-deep p)))
+  (observe (local-deep:compile-and-run/local-pure-deep p)))
 (define (shallow-observation p) (observe (shallow:compile-and-run p)))
 
 (module+ test

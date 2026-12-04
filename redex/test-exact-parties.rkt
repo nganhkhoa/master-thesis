@@ -7,7 +7,7 @@
          (prefix-in deep: "compiler-deep.rkt")
          (prefix-in inner: "compiler-deep-inner.rkt")
          (prefix-in shallow: "compiler-shallow.rkt")
-         (prefix-in local: "compiler-local.rkt")
+         (prefix-in local: "compiler-local-shallow.rkt")
          (prefix-in local-deep: "compiler-local-deep.rkt"))
 
 (define (source-blame e)
@@ -34,7 +34,7 @@
           (cons 'deep-inner inner:compile-and-run)
           (cons 'shallow shallow:compile-and-run)
           (cons 'local local-run)
-          (cons 'local-deep local-deep:compile-and-run/local-deep)))
+          (cons 'local-deep local-deep:compile-and-run/local-pure-deep)))
   (define cases
     (list
      (list 'flat (term (mon provider client site (flat (λ x num false)) 7))
