@@ -29,7 +29,7 @@
 #let rulebox(body) = align(center, block(inset: 0.4em, body))
 
 #nu-title-slide(
-  extra: [Advisor: Christos Dimoulas · Committee member: Robert Findler],
+  extra: [Advisor: Christos Dimoulas · Committee member: Robby Findler],
 )
 
 == Table of contents
