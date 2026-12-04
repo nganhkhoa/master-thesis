@@ -20,36 +20,38 @@
 
 = Translating #langc to #lange <chapter-compiler>
 
-This chapter presents three translations from #langc to #lange and their correctness theorems. Each translation turns flat contract checks into effect invocations, while decomposing function and dependent contracts into monitors on arguments and results. Representing checks as effects separates the point where a check is requested from the handler that carries it out. This separation is motivated in part by runtime verification, where a monitor can intercept events from a running program and enforce a checking policy; similarly, a centralized effect handler can intercept contract-checking requests from multiple program locations. The translations differ in where they place these handlers. Function and dependent contracts are decomposed as follows:
+This chapter presents three translations from #langc to #lange and their correctness theorems. Each translation turns flat contract checks into effect invocations, while decomposing function and dependent contracts into monitors on arguments and results. Representing checks as effects separates the point where a check is requested from the handler that carries it out. This separation is motivated in part by runtime verification, where a monitor can intercept events from a running program and enforce a checking policy; similarly, a centralized effect handler can intercept contract-checking requests from multiple program locations. The translations differ in where they place these handlers.
+
+Following the semantics of contracts by @robert2002contracts, function contracts and dependent contracts can be decomposed as follows:
 
 $
 mon(k,l,j,kappa_1 -> kappa_2,e) &eq.delta apply((lambda f. lambda x. mon(k,l,j,kappa_2, apply(f, mon(l,k,j,kappa_1,x)))), e) \
 mon(k,l,j,dep(kappa_1, lambda y. kappa_2),e) &eq.delta apply((lambda f. lambda x. mon(k,l,j,kappa_2[y:=mon(l,j,j,kappa_1,x)], apply(f, mon(l,k,j,kappa_1,x)))), e) \
 $
 
-Decomposing contracts follows the semantics of contracts as defined by @robert2002contracts. Function contracts wrap monitors around their arguments, and a monitor around the result of the function. Similarly for dependent contracts, except the range contract is updated to use a monitored version of their argument. The process is recursive until contracts are flat contracts. Monitors of flat contracts then become effect invocations.
+Function contracts wrap monitors around their arguments, and a monitor around the result of the function. Similarly for dependent contracts, except the range contract is updated to use a monitored version of their argument. The process is recursive until contracts are flat contracts. Monitors of flat contracts then become effect invocations.
 
-Let's define the contract checking effect $heffcheck$ with a single operation $effcheck$. The program after contract decomposition consists of only flat contracts. And because flat contracts become effect invocations, the only question left is handler placement. The first translation #T1 places handlers where the effect is invoked, and it can be either shallow or deep. For #T1, we discuss both handler modes and define the in-place compiler using a deep handler. The other two translations try to "pull" handlers away from effect invocation, #T2 uses a deep handler, and #T3 uses a shallow handler.
+Let's define the contract checking effect $heffcheck$ with a single operation $effcheck$. The program after contract decomposition consists of only flat contracts. And because flat contracts become effect invocations, we need to answer these questions: what are the effect inputs, what do handlers do, and where should handlers be placed. These are discussed when we analyze the translations. Starting off by handler placement.
 
-Once all three translations are defined, we discuss the effectful contract system following the work of @cameron2024effectful, and how these translations can extend to support the effectful contract system.
+The first translation #T1 places handlers where the effect is invoked, and it can be either shallow or deep. For #T1, we discuss both handler modes and define the in-place compiler using a deep handler. The other two translations try to "pull" handlers away from effect invocation, #T2 uses a deep handler, and #T3 uses a shallow handler.
 
 == Translation #T1 - In-Place Handlers
 
 This section describes the first translation, #T1. The translation first decomposes monitors of function and dependent contracts into monitors of flat contracts. Then monitors of flat contracts are converted into a handler over a contract checking effect invocation. This section starts out discussing the effect signature and the handler design. Then the definition of an in-place compiler is given, alongside its theorem. Finally, the translation rule and its theorem are given.
 
-A flat monitor is converted into a direct handler around an effect invocation. Below is the idea, with the handler mode, handler function, and effect input undefined.
+A flat monitor is converted into a direct handler around an effect invocation. Below is the idea, with the handler mode $m$, handler function $f$, and effect input(s) $e_3$ jundefined.
 
 $
 mon(k,l,j,flat(e_1),e_2) "becomes" handle({ effcheck -> f }, apply(perform(effcheck), e_3), m:m)
 $
 
-To decide what $f$ and $e_3$ should be, take a look at traditional contract semantics for monitors of flat contracts:
+To decide what handler function and effect input(s) should be, take a look at contract semantics for monitors of flat contracts by @robert2002contracts:
 
 $
 mon(k,l,j,flat(e),v) eq.delta ife(apply(e,v),v,blame(k,j))
 $
 
-The handler function $f$ should have some form closer to the if else expression that eventually blames the party. The handler only has access to what it is given as input $e_3$, and from the semantics, it needs three items: the predicate, the protected value, and the blaming party labels. To pack these three values, tuples can be used. Let the handler be #h1; the conversion looks like the following:
+The handler function $f$ should have some form closer to the if else expression that eventually blames the party. The handler only has access to what it is given as input $e_3$, and from the semantics, it needs three items: the predicate, the protected value, and the blaming party labels. To pack these three values, tuples can be used. Let the handler be #h1, the conversion looks like the following:
 
 $
 mon(k,l,j,flat(e_1),e_2) "becomes" handle(h1, apply(perform(effcheck), tuple(k,tuple(lambda x. apply(e_1,x),e_2))), m:m) \

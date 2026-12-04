@@ -623,7 +623,7 @@ $
 - A blame of party $k$ must become an error labelled $k$.
 
 #note[
-  *Preserves observable semantics* means "$e cstep1 r$ implies $T(e) estep1 rel(r)$".
+  *Observable semantics equivalence* means "$e cstep1 r$ implies $T(e) estep1 rel(r)$".
 
   For expression $e in langc$ and translation $T : langc e -> lange e$
 ]

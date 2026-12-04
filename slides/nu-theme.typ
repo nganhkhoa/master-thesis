@@ -24,7 +24,8 @@
     },
     header-right: [Northwestern University],
     // Keep the header in place while reserving 1.5em more below it for content.
-    config-page(margin: (top: 3.5em, bottom: 1.25em, x: 2em), header-ascent: 1.5em),
+    // Keep the original slide width and use 16:10 for most Zenbook 14 displays.
+    config-page(width: 297mm, height: 185.625mm, margin: (top: 3.5em, bottom: 1.25em, x: 2em), header-ascent: 1.5em),
     config-colors(
       primary: nu-purple,
       secondary: nu-purple-60,
