@@ -20,8 +20,11 @@
       [$ife(falseb, e_1,e_2)$], [$stepx$], [$e_2$], [S-If-False],
       [$injl(tuple(v_1,v_2))$], [$stepx$], [$v_1$], [S-Inj-Left],
       [$injr(tuple(v_1,v_2))$], [$stepx$], [$v_2$], [S-Inj-Right],
-      [$v_1 o v_2$], [$stepx$], [$delta(o, v_1, v_2)$], [S-Op],
-      [$iszero(n)$], [$stepx$], [$b$], [S-Zero],
+      [$v_1 med o med v_2$], [$stepx$], [$delta(o, v_1, v_2)$], [S-Op],
+      [], [], grid.cell(colspan: 2)[for $o in {+,-,and,or}$],
+      [$iszero(0)$], [$stepx$], [$trueb$], [S-Zero-0],
+      [$iszero(n)$], [$stepx$], [$falseb$], [S-Zero-n],
+      [], [], grid.cell(colspan: 2)[for $n != 0$],
     ),
     v(2em),
     line(length: 100%),
@@ -31,6 +34,16 @@
         name: [Step],
         $e_1 stepx e_2$,
         $E[e_1] step E[e_2]$
+      )),
+      prooftree(rule(
+        name: [Step-Single],
+        $e_1 step1 e_1$
+      )),
+      prooftree(rule(
+        name: [Step-Multi],
+        $e_1 step e_2$,
+        $e_2 step1 e_3$,
+        $e_1 step1 e_3$
       )),
     ),
     v(1em),

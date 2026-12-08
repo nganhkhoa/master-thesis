@@ -56,6 +56,19 @@
       )),
     ),
     v(1em),
+    rule-set(
+      prooftree(rule(
+        name: [Step-C-Single],
+        $e_1 cstep1 e_1$
+      )),
+      prooftree(rule(
+        name: [Step-C-Multi],
+        $e_1 cstep e_2$,
+        $e_2 cstep1 e_3$,
+        $e_1 cstep1 e_3$
+      )),
+    ),
+    v(1em),
   ),
   caption: [Reduction Rules for #langc]
 ) <contracts-reduction-rules>

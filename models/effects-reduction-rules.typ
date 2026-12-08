@@ -76,6 +76,19 @@
         $e_1 estepx e_2$
       )),
     ),
+    v(1em),
+    rule-set(
+      prooftree(rule(
+        name: [Step-E-Single],
+        $e_1 estep1 e_1$
+      )),
+      prooftree(rule(
+        name: [Step-E-Multi],
+        $e_1 estep e_2$,
+        $e_2 estep1 e_3$,
+        $e_1 estep1 e_3$
+      )),
+    ),
     v(2em),
     [*Helper functions*],
     v(1em),

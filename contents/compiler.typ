@@ -6,7 +6,7 @@
 #import "@preview/great-theorems:0.1.2": great-theorems-init, mathblock
 
 #import "/models/language.typ": *
-#import "/proofs/setup.typ": appendix-theorem, appendix-lemma, appendix-number, proof, rn, mathcounter
+#import "/proofs/setup.typ": appendix-theorem, appendix-lemma, appendix-definition, appendix-number, proof, rn, mathcounter
 
 #import "/utils.typ": load-bib, no-ref
 
@@ -16,6 +16,7 @@
 
 #let theorem = appendix-theorem
 #let lemma = appendix-lemma
+#let definition = appendix-definition.with(numbering: "1.1")
 #let corollary = mathblock(blocktitle: "Corollary", counter: mathcounter, numbering: "1.1")
 
 = Translating #langc to #lange <chapter-compiler>
@@ -29,17 +30,29 @@ mon(k,l,j,kappa_1 -> kappa_2,e) &eq.delta apply((lambda f. lambda x. mon(k,l,j,k
 mon(k,l,j,dep(kappa_1, lambda y. kappa_2),e) &eq.delta apply((lambda f. lambda x. mon(k,l,j,kappa_2[y:=mon(l,j,j,kappa_1,x)], apply(f, mon(l,k,j,kappa_1,x)))), e) \
 $
 
-Function contracts wrap monitors around their arguments, and a monitor around the result of the function. Similarly for dependent contracts, except the range contract is updated to use a monitored version of their argument. The process is recursive until contracts are flat contracts. Monitors of flat contracts then become effect invocations.
+Function contracts wrap monitors around their arguments and a monitor around the result of the function. Similarly, dependent contracts do so, except the range contract is updated to use a monitored version of their argument. The process is recursive until contracts are flat contracts. Monitors of flat contracts then become effect invocations.
 
-Let's define the contract checking effect $heffcheck$ with a single operation $effcheck$. The program after contract decomposition consists of only flat contracts. And because flat contracts become effect invocations, we need to answer these questions: what are the effect inputs, what do handlers do, and where should handlers be placed. These are discussed when we analyze the translations. Starting off by handler placement.
+Let's define the contract checking effect $heffcheck$ with a single operation $effcheck$. The program after contract decomposition consists of only flat contracts. And because flat contracts become effect invocations, we need to answer these questions: what are the effect inputs, what do handlers do, and where should handlers be placed? These are discussed when we analyze the translations, starting with handler placement.
 
-The first translation #T1 places handlers where the effect is invoked, and it can be either shallow or deep. For #T1, we discuss both handler modes and define the in-place compiler using a deep handler. The other two translations try to "pull" handlers away from effect invocation, #T2 uses a deep handler, and #T3 uses a shallow handler.
+The first translation #T1 places handlers where the effect is invoked, and they can be either shallow or deep. For #T1, we discuss both handler modes and define the in-place compiler using a deep handler. The other two translations try to "pull" handlers away from effect invocation: #T2 uses a deep handler, and #T3 uses a shallow handler.
+
+We distinguish a compiler, which operates on a typed expression that may be open, from a translation, which operates on a whole program.
+
+#definition(title: [Compiler])[
+
+A _compiler_ is a type-directed relation between a #langc typing judgment $type(Gamma,e,tau)$ and a #lange expression $e'$. Therefore, a compiler is a local program modification.
+]
+
+#definition(title: [Translation])[
+
+A _translation_ takes a #langc *program* and yields an #lange *program*. Therefore, a translation is a whole program modification. By program-to-program translation, all contract checking effects (if they exist) are handled, as per #lange type safety.
+]
 
 == Translation #T1 - In-Place Handlers
 
 This section describes the first translation, #T1. The translation first decomposes monitors of function and dependent contracts into monitors of flat contracts. Then monitors of flat contracts are converted into a handler over a contract checking effect invocation. This section starts out discussing the effect signature and the handler design. Then the definition of an in-place compiler is given, alongside its theorem. Finally, the translation rule and its theorem are given.
 
-A flat monitor is converted into a direct handler around an effect invocation. Below is the idea, with the handler mode $m$, handler function $f$, and effect input(s) $e_3$ jundefined.
+A flat monitor is converted into a direct handler around an effect invocation. Below is the idea, with the handler mode $m$, handler function $f$, and effect input(s) $e_3$ undefined.
 
 $
 mon(k,l,j,flat(e_1),e_2) "becomes" handle({ effcheck -> f }, apply(perform(effcheck), e_3), m:m)
@@ -51,13 +64,13 @@ $
 mon(k,l,j,flat(e),v) eq.delta ife(apply(e,v),v,blame(k,j))
 $
 
-The handler function $f$ should have some form closer to the if else expression that eventually blames the party. The handler only has access to what it is given as input $e_3$, and from the semantics, it needs three items: the predicate, the protected value, and the blaming party labels. To pack these three values, tuples can be used. Let the handler be #h1, the conversion looks like the following:
+The handler function $f$ should have some form closer to the if else expression that eventually blames the party. The handler only has access to what it is given as input $e_3$, and from the semantics, it needs three items: the predicate, the protected value, and the blaming party labels. To pack these three values, tuples can be used. Let the handler be #h1; the conversion looks like the following:
 
 $
 mon(k,l,j,flat(e_1),e_2) "becomes" handle(h1, apply(perform(effcheck), tuple(k,tuple(lambda x. apply(e_1,x),e_2))), m:m) \
 $
 
-The lambda delays evaluation of the predicate expression $e_1$ to mirror the source semantics. A monitor of a flat contract first evaluates the protected expression $e_2$ to a value, and only then evaluates and applies the predicate. In the call-by-value target, placing $e_1$ directly in the operation argument would instead evaluate it before $e_2$, potentially changing blame if it blames on its way to computing the predicate function.
+The lambda delays evaluation of the predicate expression $e_1$ to mirror the source semantics. A monitor of a flat contract first evaluates the protected expression $e_2$ to a value, and only then evaluates and applies the predicate. In the call-by-value #lange language, placing $e_1$ directly in the operation argument would instead evaluate it before $e_2$, potentially changing blame if it blames on its way during computation of the predicate function.
 
 Following this setup, we first consider the signature for $effcheck$ in $Sigma$:
 
@@ -69,22 +82,27 @@ The operation $effcheck$ takes a tuple of 3 items: the party label, the predicat
 
 $
 h1 &= {effcheck -> lambda tuple(l,tuple(e,v)). lambda k. ife(apply(e,v),apply(k,v),eblame(l))} \
-&#text([where $lambda tuple(l,tuple(e,v))$ deconstructs the value into tuple pattern])
+&#text([where $lambda tuple(l,tuple(e,v))$ deconstructs the value into a tuple pattern])
 $
 
-This handler has only the operation $effcheck$, where it takes in a tuple $tuple(l,tuple(e,v))$ for $l$ the blame label, $e$ the predicate, and $v$ the protected value. Then it runs the if else expression similarly to how a monitor for flat contracts is run. Except, the true branch invokes the continuation $k$ to exit the handler and resume execution.
+This handler has only the operation $effcheck$, where it takes in a tuple $tuple(l,tuple(e,v))$ for $l$ the blame label, $e$ the predicate, and $v$ the protected value. Then it runs the if else expression similarly to how a monitor for flat contracts is run. The true branch, however, invokes the continuation $k$ to exit the handler and resume execution.
 
-The only piece left is handler semantics. Either a shallow handler or a deep handler can be used, and choosing either of them affects typing but preserves semantics.
+The only piece left is handler semantics. Either a shallow handler or a deep handler can be used, and choosing either of them should preserve semantics.
 
-- Using deep handler. Typing rule #rn("T-E-Handle") requires the handler clauses to satisfy #rn("T-E-Ops-Deep"). The typing of the continuation has the "left over" effect not resolved by the handler. Left over effects are empty $mteff$. Then the signature for contract checking effect is $ effcheck : forall alpha. tuple(blab, tuple(teff(alpha,mteff,boolt),alpha)) -> alpha in Sigma(heffcheck)$. At runtime, the captured continuation is $k = lambda x. handle({...},x,m:d)$ because the captured continuation is a hole $square.stroked$. Because the continuation is invoked with a value (call-by-value), $apply(k,v) estepx handle({},v,m:d) estepx v$.
+- Using a deep handler. Typing rule #rn("T-E-Handle") requires the handler clauses to satisfy #rn("T-E-Ops-Deep"). The typing of the continuation has the "left over" effect not resolved by the handler. Leftover effects are empty $mteff$. Then the signature for the contract checking effect is $ effcheck : forall alpha. tuple(blab, tuple(teff(alpha,mteff,boolt),alpha)) -> alpha in Sigma(heffcheck)$. At runtime, the captured continuation is $k = lambda x. handle({...},x,m:d)$ because the captured continuation is a hole $square.stroked$. Because the continuation is invoked with a value (call-by-value), $apply(k,v) estepx handle({...},v,m:d) estepx v$.
 
-- Using shallow handler. Typing rule #rn("T-E-Handle") requires the handler clauses to satisfy #rn("T-E-Ops-Shallow"). The typing of the continuation has the effect resolved by the handler and "left over" effects. Left over effects are empty. Then the signature for contract checking effect is $ effcheck : forall alpha. tuple(blab, tuple(teff(alpha,effs(heffcheck),boolt),alpha)) -> alpha in Sigma(heffcheck)$. At runtime, the captured continuation is $k = lambda x. x$ because the captured continuation is a hole $square.stroked$. The continuation application reduces $apply(k,v) estepx v$.
+- Using a shallow handler. Typing rule #rn("T-E-Handle") requires the handler clauses to satisfy #rn("T-E-Ops-Shallow"). The typing of the continuation has the effect resolved by the handler and "left over" effects. Leftover effects are empty. Then the signature for the contract checking effect is $ effcheck : forall alpha. tuple(blab, tuple(teff(alpha,effs(heffcheck),boolt),alpha)) -> alpha in Sigma(heffcheck)$. At runtime, the captured continuation is $k = lambda x. x$ because the captured continuation is a hole $square.stroked$. The continuation application reduces $apply(k,v) estepx v$.
 
-Choosing a deep handler has a single advantage in typing, since it adds no extra effect anywhere, but a shallow handler takes fewer reduction steps#footnote("In real world implementations, deep handlers are faster than shallow handlers."). Looking ahead, using shallow handlers produces effects across the program, which under our typing system has no efficient way of removing them.
+// A deep handler has an advantage for typing in this construction, since it does not require this extra effect in the surrounding context. A shallow handler takes fewer reduction steps in the formal semantics#footnote("In real world implementations, deep handlers are faster than shallow handlers.").
 
-The analysis above takes us closer to the real definition. It still requires some recursion to ensure the whole program is translated, and that rules for function contracts and dependent contracts be discussed.
+Consider using a deep handler; it benefits the compiler because typing is straightforward. Every effect invocation is handled immediately; subsequent computation(s) are effect-free.
 
-Formally, we introduce a type-directed compiler judgement $compile(type(Gamma,e,tau),e',m:l)$, which reads "under context $Gamma$ expression $e in langc$ derives type $tau$ and compiles into $e' in lange$ using an _in-place handler_". We refer to this compiler as the "in-place compiler".
+From the above analysis, we apply recursion to ensure the whole expression is compiled. The compilation is type-directed because we compile from one typed language to another typed language. @definition-in-place-compiler defines the "in-place compiler" where flat contract conversion uses a deep handler wrapped around a checking effect $heffcheck$ invocation.
+
+#definition(title: [In-place compiler])[
+
+  The in-place compiler is defined by judgement $compile(type(Gamma,e,tau),e',m:l)$. The compiler takes an #langc expression $e$ of type $tau$ under context $Gamma$ and outputs an #lange expression $e'$.
+] <definition-in-place-compiler>
 
 We continue to discuss the in-place compiler _using a deep handler_ for flat contract translation. The compiler compiles flat contracts into an effect invocation wrapped with the handler #h1 as in #rn("Compile-InPlace-Flat"). The rules for function contracts #rn("Compile-InPlace-Func") and dependent contracts #rn("Compile-InPlace-Dep") decompose the domain and range contracts and apply them again using a lambda, as described previously. The new lambdas are created using new variables. Newly introduced monitors during decomposition follow the indy semantics of @christos2011correct, and swap their labels.
 
@@ -122,9 +140,9 @@ We continue to discuss the in-place compiler _using a deep handler_ for flat con
 #v(1em)
 ] <compiler-in-place-rules>
 
-Other compilation rules are homomorphic over $e in langc$, and are defined by the typing judgement of $type(Gamma,e,tau)$ over $e in langc$. Observe closely, this in-place compiler produces no term with effects. The only place where an effect occurs is in the result of flat contract compilation, but it is wrapped under a handler in-place resolving the effect.
+Other compilation rules are homomorphic over $e in langc$, and are defined by the typing judgement of $type(Gamma,e,tau)$ over $e in langc$. Observe closely, this in-place compiler produces no term with effects. The only place where an effect occurs is in the result of flat contract compilation, but it is wrapped under a handler in-place, resolving the effect.
 
-@compiler-type-ts-in-place states that types are preserved after in-place compilation, given $tau_1 -> tau_2 eq.delta teff(tau_1,mteff,tau_2)$. <compiler-type-ts-in-place-closed> extends the theorem for closed programs.
+@compiler-type-ts-in-place states that types are preserved after in-place compilation, given function type equality $tau_1 -> tau_2 eq.delta teff(tau_1,mteff,tau_2)$. @compiler-type-ts-in-place-closed extends the theorem for closed programs.
 
 #theorem(numbering: "1.1", title: "In-Place Compiler Type Preservation")[
 
@@ -143,7 +161,7 @@ Other compilation rules are homomorphic over $e in langc$, and are defined by th
 
 Our first translation $T1 in langc e times lange e$ follows immediately from the in-place compiler for any well-typed source program.
 
-#figure(caption: [Translation #T1])[
+#definition(title: [Translation #T1])[
 $
 T1(e) = e' "where" compile(type(dot,e,tau),e',m:l)
 $
@@ -152,7 +170,7 @@ $
 Because the in-place compiler preserves type, the translation #T1 preserves type as well. Translation #T1 also preserves semantics based on observable semantics. If the source program evaluates to a boolean, the translated program(s) also evaluate to the same boolean. If the source program evaluates to a blame at party $k$, the translated program(s) evaluate to an error with the same label $k$. For this observable semantics, we define result $r in langc$ and its equivalent result in $rel(r) in lange$ in @observable-semantics.
 
 #figure(caption: [Observable result])[
-Let $r = b | blame(k,j)$, and $rel(r)$ defined as:
+Let $r = b | blame(k,j)$, and let $rel(r)$ be defined as:
 
 $
 rel(r) = cases(
@@ -174,7 +192,34 @@ $
   If $rn("T1")(e) = e'$ and $e cstep1 r$, then $e' estep1 rel(r)$.
 ] <t1-observable-semantics-equivalence>
 
-// === Translation #T1s - with shallow handlers
+=== Translation #T1s - with shallow handlers
+
+Replacing deep handlers with shallow handlers on the in-place compiler disrupts type preservation. Consider the in-place expression $handle(h1,apply(perform(effcheck,tau:tau),v),m:s)$, where $h1$ is the checking handler above and $v$ contains the label, predicate, and protected value. To give the whole expression the empty effect $mteff$, rule #rn("T-E-Handle") requires the operation clause of $h1$ to type check under $mteff$. By #rn("T-E-Ops-Shallow"), however, its continuation $k$ has type $teff(tau,effs(heffcheck),tau)$: applying $k$ may invoke $heffcheck$ because the shallow handler is no longer installed. Rule #rn("T-E-App") therefore cannot type $apply(k,v)$ under $mteff$. Moreover, with the shallow signature above, applying the predicate also requires $effs(heffcheck)$. Thus the application of $perform(effcheck,tau:tau)$ can be typed inside the handle, but the checking clause fails the handler-typing premise unless another handler resolves these effects. This is a limitation of the in-place shallow construction under our type system, not a claim that every shallow handler fails to type check.
+
+Alternatively, the in-place expression can be typed with the surrounding effect $effs(heffcheck)$, allowing the checking clause to apply both the predicate and the shallow continuation. The resulting expression, however, is not yet a complete #lange program, which must be typed under $mteff$. A whole-program deep handler can discharge the remaining effect, but its use defeats the purpose of choosing shallow handlers for the in-place checks. Operationally, each check already has its own shallow handler, so we expect it to be sufficient for this construction; the remaining effect reflects the limitations of the type system rather than a demonstrated need for an additional runtime handler.
+
+Regardless, in the untyped world, such a compiler can be a translation and satisfies observable semantics equivalence.
+
+#definition(title: [In-place compiler (shallow)])[
+
+  The in-place compiler (shallow) is defined by judgement $compile(type(Gamma,e,tau),e',m:s)$. The compiler takes an #langc expression $e$ of type $tau$ under context $Gamma$ and outputs an untyped #lange expression $e'$.
+] <definition-in-place-compiler-shallow>
+
+#definition(title: [Translation #T1s])[
+$
+T1s(e) = e' "where" compile(type(Gamma,e,tau),e',m:s)
+$
+] <translation-t1s>
+
+
+#theorem(numbering: "1.1", title: "T1s Observable Semantics Equivalence")[
+
+  If $T1s(e) = e'$ and $e cstep1 r$, then $e' estep1 rel(r)$.
+
+  Where $e'$ reduces under the untyped semantics of #lange.
+] <t1s-observable-semantics-equivalence>
+
+
 
 // As previously mentioned, using deep handlers add a few more step for each contract checking effect. However, because the type system is too strict on effect typing, the in-place compiler using shallow handlers adds effect without an easy way of removing them. Therefore, we provide a semantic equivalence proof for this translation and assume the translation is untyped.
 
@@ -182,9 +227,15 @@ $
 
 Translation #T1 establishes a direct correspondence between contract monitors and in-place handlers, but each flat check installs its own handler. Since these handlers have the same structure, we can ask whether contract checks can instead be intercepted by a single, centralized handler. This question is loosely motivated by runtime verification, where a monitoring component observes events from a running program and applies a checking policy. Handler placement may also affect performance, for example by changing how often handlers are installed or reinstated, so exploring alternative designs is worthwhile. Moving the handler away from each check, however, weakens the direct structural correspondence between a source monitor and its translation and requires care to preserve the behavior of checks. As a step toward studying centralized handling, we first define a compiler that emits contract-checking effects without installing handlers.
 
-We define another type-directed compiler judgement $compile(type(Gamma,e,tau),e')$, which reads "under context $Gamma$ expression $e in langc$ derives type $tau$ and compiles into $e' in lange$ without installing a handler". We refer to this compiler as the "no-handler compiler". The flat contract compilation rule is adjusted from the in-place compiler to remove the handler installation as in #rn("Compile-NoH-Flat"). Rules #rn("Compile-NoH-Func") and #rn("Compile-NoH-Dep") both mirror the in-place compiler. Because this compiler produces an extra effect, the compiled output can only be type-able if it declares effects $effs(heffcheck)$ into lambdas as in #rn("Compile-NoH-Lambda"). This is a lazy effort compilation, but typing in #lange allows it.
 
-Lambdas are added with effects, $effs(heffcheck)$, so it is required that some function types are also given the effects. Types from #langc moving into #lange must be modified. Finding the correct function that requires changing during compilation is hard, therefore the compiler performs type conversion for every type migration. The type conversion is defined using operator $dot^*$ over types $tau in langc$ that converts into $tau in lange$. The operator is also used for context $Gamma$ as well, where every binding's type is converted. In short, this is a recursive function over types, where $(tau_1 -> tau_2)^* eq.delta teff(tau_1^*,effs(heffcheck),tau_2^*)$ is the only important rule adding functions with effects $effs(heffcheck)$. The full type conversion rules are defined in @type-conversion.
+#definition(title: [No-Handler compiler])[
+
+  The No-Handler compiler is defined by judgement $compile(type(Gamma,e,tau),e')$. The compiler takes an #langc expression $e$ of type $tau$ under context $Gamma$ and outputs an #lange expression $e'$.
+] <definition-no-handler-compiler>
+
+Under the No-handler compiler, the flat contract compilation rule is adjusted from the in-place compiler to remove the handler installation as in #rn("Compile-NoH-Flat"). Rules #rn("Compile-NoH-Func") and #rn("Compile-NoH-Dep") both mirror the in-place compiler. Because this compiler produces an extra effect, the compiled output can only be typable if it declares effects $effs(heffcheck)$ into lambdas as in #rn("Compile-NoH-Lambda"). This should allow the type system of #lange to type check any output expression under effect $effs(heffcheck)$.
+
+Lambdas are added with effects, $effs(heffcheck)$, so it is required that some function types are also given the effects. Types from #langc moving into #lange must be modified. Finding the correct function that requires changing during compilation is hard; therefore, the compiler performs type conversion for every type migration. The type conversion is defined using operator $dot^*$ over types $tau in langc$ that converts into $tau in lange$. The operator is also used for context $Gamma$, where every binding's type is converted. In short, this is a recursive function over types, where $(tau_1 -> tau_2)^* eq.delta teff(tau_1^*,effs(heffcheck),tau_2^*)$ is the only important rule adding functions with effects $effs(heffcheck)$. The full type conversion rules are defined in @type-conversion.
 
 #figure(caption: [Selective No-Handler Compiler Rule])[
 #rule-set(
@@ -226,7 +277,7 @@ $
   With $effcheck : forall alpha. tuple(blab, tuple(teff(alpha,effs(heffcheck),boolt),alpha)) -> alpha in Sigma(heffcheck)$
 ] <compiler-type-ts-closed>
 
-The next section is an analysis of why placing a handler over the whole program is not straightforward. Then subsequent sections introduce translation #T2 and #T3.
+The next section is an analysis of why placing a handler over the whole program is not straightforward. Then subsequent sections introduce translations #T2 and #T3.
 
 == Case Analysis - Moving Handler out
 
@@ -291,7 +342,7 @@ $
 
 The handler at the predicate should be itself again. Fortunately, #lange has recursive functions, which we can use to build recursive handlers. In @translation-t2, the translation #T2 wraps the no-handler compiled program under a recursive wrapper $wrapd$ that installs a handler $h_w$. Handler $h_w$ uses the wrapper on the predicate to install the handler again. The wrapper takes in a delayed function, so that it can install the handler, and that applies to the predicate application as well. It is polymorphic, because the wrapper at the predicate returns a boolean, while the wrapper at the no-handler compiled program returns whatever type the source program is, with type conversion.
 
-#figure(caption: [Translation #T2])[
+#definition(title: [Translation #T2])[
 #let hc = $effs(heffcheck)$
 $
 T2(e) &= apply(wrapd[tau^*], (lambda \_ : unit. e')) "where" compile(type(dot,e,tau),e') \
@@ -322,7 +373,7 @@ $
 
 The previous section uses a deep handler. This section applies the same idea, but uses a shallow handler.
 
-The first thing to do is to adapt the translation #T2 wrapper into using a shallow handler. Unfortunately, this does not work as shown in the example on @t3-predicate-only-stuck. The source program is a monitor of a flat contract with a predicate performing two flat contract checks. The figure retains the fresh predicate lambdas introduced by the compiler. When the handler is placed at the predicate, it goes through the first check without a problem, and removes itself. Then the second check has no handler, and the program gets stuck.
+The first thing to do is to adapt the translation #T2 wrapper to use a shallow handler. Unfortunately, this does not work as shown in the example on @t3-predicate-only-stuck. The source program is a monitor of a flat contract with a predicate performing two flat contract checks. The figure retains the fresh predicate lambdas introduced by the compiler. When the handler is placed at the predicate, it goes through the first check without a problem, and removes itself. Then the second check has no handler, and the program gets stuck.
 
 #figure(caption: [Shallow handler on predicate])[
 #let H = $kw("H")_p$
@@ -354,7 +405,7 @@ $
 
 If we move the handler to apply the whole if else expression, then it should work. If the predicate invokes a checking effect, it installs itself again on top of the whole program, while pushing the current if else checking into a continuation. This is the design of the #T3 translation, as defined in @translation-t3.
 
-#figure(caption: [Translation #T3])[
+#definition(title: [Translation #T3])[
 #let hcheck = $kw("H")$
 $
 T3(e) &= apply(wraps[tau^*], (lambda \_ : unit. e')) "where" compile(type(dot,e,tau),e') \
@@ -364,7 +415,7 @@ $
 #v(1em)
 ] <translation-t3>
 
-Similarly to #T2, @t3-type-safety states that translation #T3 preserves the type up to type conversion.
+Similarly to #T2, @t3-type-safety states that translation #T3 preserves the type up to type conversion. And #T3 also preserves observable semantics as in @t3-observable-semantics-equivalence.
 
 #theorem(numbering: "1.1", title: "T3 Type Preservation")[
 
@@ -373,276 +424,7 @@ Similarly to #T2, @t3-type-safety states that translation #T3 preserves the type
   With $effcheck : forall alpha. tuple(blab, tuple(teff(alpha,effs(heffcheck),boolt),alpha)) -> alpha in Sigma(heffcheck)$
 ] <t3-type-safety>
 
-Similarly to #T2, @t3-observable-semantics-equivalence states that translation #T3 has observable semantics equivalence.
-
 #theorem(numbering: "1.1", title: "T3 Observable Semantics Equivalence")[
 
   If $T3(e) = e'$ and $e cstep1 r$, then $e' estep1 rel(r)$.
 ] <t3-observable-semantics-equivalence>
-
-
-
-
-// From the analysis, we have two compilation rule #rn("C-in-place"), for compilation with in-place handlers, and #rn("C-whole-program"), for compilation with a whole-program handler. Formally they are defined using the following judgements:
-
-// - $compile(type(Gamma,e,tau),e',m:l)$ for compilation with in-place handlers
-// - $compile(type(Gamma,e,tau),e')$ for compilation with a whole-program handler
-
-// The compilation rule $compile(type(Gamma,e,tau),e')$ is read as "under environment $Gamma$, expression $e in langc$ has type $tau$ can be compiled into $e' in lange$ using whole-program handler", and similarly for $compile(type(Gamma,e,tau),e',m:l)$ but using in-place handlers. Both compilers are recursive and homomorphic over expression $e in langc$. The compilers are defined using a type-directed compilation because we compile from typed $langc$ to typed $lange$. The only difference between the two compilation rules is the flat contract compilation. Where the in-place handlers compiler place the handler at effect perform site, and whole-program handler does not. For flat contract, we pick a pre-defined effect $heffcheck$ with an operation $effcheck$ that is defined in $Sigma$ during type checking the target program as:
-
-// $
-// effcheck : forall alpha. tuple(blab, tuple(teff(alpha,effs(heffcheck),boolt),alpha)) -> alpha in Sigma(heffcheck)
-// $
-
-// Function contract compilation rule #rn("Compile-Func") for $mon(k,l,j,kappa_1 -> kappa_2, e)$ is padded into a lambda function applied with compiled $e$, to preserve the evaluation ordering. Similarly for dependent contract compilation rule #rn("Compile-Dep") for $mon(k,l,j,dep(kappa_1, lambda y. kappa_2), e)$, but it must carefully resolve the dependent argument. Both of these rules require fresh variables which are picked such that it does not match free variables appear in the to-be-compiled expression. The compilations assume effects $effs(heffcheck)$ for all lambdas, handlers, and performs. This is done through a type conversion, $tau^*$, defined in @type-conversion. The compilation rules for contracts are provided in @compiler-rules, other rules are omitted and assumed through recursiveness and homomorphic over expression $e in langc$.
-
-// We define three translations from well-typed #langc to #lange. Translation $rn("T1")$ uses in-place handlers. Translations $rn("T2")$ and $rn("T3")$ use whole-program compilation followed by a deep or shallow handler wrapper, respectively. The guarantees of these translations are stated below.
-
-// #let wrapd = $kw("wrap")_d$
-// #let wraps = $kw("wrap")_s$
-
-// #figure(caption: [Translation from well-typed #langc to #lange])[
-
-// $
-// rn("T1")(e) &= e' &&"where" compile(type(dot,e,tau),e',m:l) \
-// rn("T2")(e) &= apply(wrapd[tau^*], (lambda \_ : unit. e')) &&"where" compile(type(dot,e,tau),e') \
-// rn("T3")(e) &= apply(wraps[tau^*], (lambda \_ : unit. e')) &&"where" compile(type(dot,e,tau),e') \
-// $
-
-// $
-// #let hc = $effs(heffcheck)$
-// #let hcheck = $kw("H")$
-
-// wrapd = & mu w : forall alpha. teff((teff(unit,hc,alpha)),mteff,alpha). Lambda alpha. lambda f : teff(unit,hc,alpha). apply(handler(h_w, m: d), f) \
-// h_w = & {effcheck -> Lambda beta. lambda tuple(l,tuple(e,v)). lambda k : teff(beta,mteff,alpha). ife(apply(w[boolt], (lambda \_ : unit. apply(e,v))),apply(k,v),eblame(l))} \
-// wraps = & Lambda alpha. med lambda f: unit -> alpha. apply(hcheck, f) \
-// hcheck = & mu h. handler({effcheck -> lambda tuple(l,tuple(e,v)). lambda k. apply(h,(lambda \_. ife(apply(e,v),apply(k,v),eblame(l))))}, m: s)
-// $
-// ] <translations>
-
-
-// #include "/models/compiler.typ"
-
-
-// == Compiler Guarantees
-
-// === Compiler type equivalence
-
-// The compiler should preserve the type up to equivalence of $tau^*$. The in-place handler compiler produces expression with no effect because the flat contract has a handler. The whole-program handler compiler produces expression with a effect $heffcheck$. As a corollary, this applies for closed-program compilation as well.
-
-// #let tc(t) = $#t^*$
-// #let hc = $effs(heffcheck)$
-
-// #theorem(numbering: "1.1", title: "Whole-Program Compiler Type Equivalence")[
-
-//   If $compile(type(Gamma,e,tau),e')$, then $type(tc(Gamma),e',tc(tau),eff:hc)$.
-// ] <compiler-type-ts-preservation>
-
-// #corollary(title: "Closed-Program Whole-Program Compiler Type Equivalence")[
-
-//   If $compile(type(dot,e,tau),e')$, then $type(dot,e',tc(tau),eff:hc)$.
-// ] <compiler-type-ts-closed>
-
-// === Translation type safety
-
-// From the compiler equivalence theorems, translation from a well-typed source program produces a well-typed target program. This follows directly from the in-place compiler theorem for $rn("T1")$, and from the whole-program compiler theorem and the typing of $wrapd$ and $wraps$ for $rn("T2")$ and $rn("T3")$, respectively.
-
-// #theorem(numbering: "1.1", title: "T1 Type Safety")[
-//   If $type(dot,e,tau)$ and $rn("T1")(e) = e'$, then $type(dot,e',tc(tau),eff:mteff)$.
-// ] <t1-type-preservation>
-
-// #theorem(numbering: "1.1", title: "T2 Type Safety")[
-//   If $type(dot,e,tau)$ and $rn("T2")(e) = e'$, then $type(dot,e',tc(tau),eff:mteff)$.
-// ] <t2-type-preservation>
-
-// #theorem(numbering: "1.1", title: "T3 Type Safety")[
-//   If $type(dot,e,tau)$ and $rn("T3")(e) = e'$, then $type(dot,e',tc(tau),eff:mteff)$.
-// ] <t3-type-safety>
-
-// === Translation equivalence
-
-// #let rel(e) = $accent(#e, tilde)$
-// Let $r = b | blame(k,j)$, and $rel(r)$ defined as:
-
-// $
-// rel(r) = cases(
-//   b "if" r = b,
-//   eblame(k) "if" r = blame(k,j),
-// )
-// $
-
-// From the perspective of observational equivalence, all three translation preserve semantics if the well-type source program evaluates to a boolean or a blame. If the source program evaluates to a boolean, the translated program(s) also evaluates to the same boolean. If the source program evaluates to a blame at party $k$, the translated program(s) evaluates to an error with the same label $k$.
-
-// #theorem(numbering: "1.1", title: "T1 Equivalence")[
-//   If $rn("T1")(e) = e'$ and $e cstep1 r$, then $e' estep1 rel(r)$.
-// ] <t1-observable-semantics-equivalence>
-
-// #theorem(numbering: "1.1", title: "T2 Equivalence")[
-//   If $rn("T2")(e) = e'$ and $e cstep1 r$, then $e' estep1 rel(r)$.
-// ] <t2-observable-semantics-equivalence>
-
-// #theorem(numbering: "1.1", title: "T3 Equivalence")[
-//   If $rn("T3")(e) = e'$ and $e cstep1 r$, then $e' estep1 rel(r)$.
-// ] <t3-observable-semantics-equivalence>
-
-// == Contracts Hijacking (and Option Contracts)
-
-// #let option(kappa,e) = $ckw("option")(#kappa,#e)$
-// #let optionv(k,l,j,kappa,e) = $ckw("O")^(#k,#l)_#j (#kappa,#e)$
-// #let exercise(o) = $ckw("exercise")(#o)$
-
-// @christos2013option defined option contracts. A value attached with an option contract is dormant, unless it is being forced to execute. The option contract, $option(dep(kappa_1,lambda x. kappa_2),e)$, is two-phase validation when applied under the monitor. First the monitor ensures the value matches some preliminary checking $e$. Once the preliminary check completes, it converts to an option check value, $optionv(k,l,j,kappa,v)$. This option check value acts as a faded monitor. Only when it is being forced, would it become a working monitor and starts checking contracts,
-
-// $exercise(optionv(k,l,j,kappa,v)) cstep mon(k,l,j,kappa,v)$
-
-// Our translation, using whole-program handler, can simulate to some extend of option contracts. Users can provide a different handler scope inside the program, alternating the contract execution policy. Immediately, a do-nothing handler ${effcheck -> Lambda alpha. lambda x. lambda k. apply(k,x)}$ simulates optional contract checking. However, this approach changes the environment, rather than a monitor wrapper over the object. Consider the program where an option contract protected function $mon(k,l,j,option(kappa_f, "tester"),f)$ applied with and use a non-optional contract protected function $mon(m,n,o,kappa_g,g)$. Without forcing optional contract, contracts in $g$ still executes. However, if we adapt to using handlers, the whole environment around the application is modified, and contracts in $g$ is skipped.
-
-// This intercepting handler is best described as contract hijacking. It allows users to change the logic of contract checking dynamically. While disabling contract checking relaxes the runtime contrains, it also raises some security concerns to users disabling checks to critical code segments.
-
-// == States (and Trace Contracts) <compiler-formal-states>
-
-// === Trace Contracts
-
-// #let trace(v_1,v_2) = $ckw("tr") #v_1 med #v_2$
-// #let co(alpha,v) = $ckw("co") #alpha med #v$
-
-// @cameron2023trace describes a novel contract type that deals with states. A trace contract $trace(v_b,v_p)$ has an initializer $v_b$, and a predicate $v_p$. The initializer takes a collector $co(alpha,v_p)$ and returns a contract. The idea is that $v_b$ is the contract of the protected value, but because it requires a collector, it must receives the collector to bind it in the contract scope. The collector itself is a contract that runs every input against the predicate $v_p$. The collector is generated on-the-fly during monitor execution,
-
-// $mon(k,l,j,trace(v_b,v_p),e) cstep mon(k,l,j,apply(v_b,(co(alpha,v_p))),e)$, where $alpha$ is a new address.
-
-// With the collector, when the monitor is used/applied with an argument, it is added into the colletor. Then the predicate checks the collector list,
-
-// $apply(mon(k,l,j,co(alpha,v_p),f),v) cstep apply(mon(k,l,j,apply(v_p,("add!" alpha med v)),f),v)$,
-
-// where $("add!" alpha med v) cstep alpha$, and updates the global list with $alpha |-> v$
-
-// During run-time, a global list of addresses is maintained. It is repsonsible for the generation of $alpha$ address each time the collector is created. Using this global list, predicate trace contract predicate $v_p$ can access previous contracts invoked values.
-
-// === States and Trace Contracts Adaptation
-
-// All translations are capable of encoding states by providing them a states handler. This handler, with get and set operations for each states, is initialized with the initial values for each state. Different states are supported through lambdas encoding or tuples. @states-handler demonstrates a states handler for two different states value, with a wrapper that takes in the translated program. The handler is deep to allow multiple calls into the states handler, if shallow handler is used, then use the recursive form like #wraps handler.
-
-// #figure(caption: [States handler])[
-//   $
-//   H &= handler(h_s, m: d) \
-//   h_s(effstateget^1) &= lambda u. lambda k. lambda s_1. lambda s_2.
-//     apply(apply(k,s_1),s_1) \
-//   h_s(effstateset^1) &= lambda s'_1. lambda k. lambda s_1. lambda s_2.
-//     apply(apply(k,s'_1),s'_1) \
-//   h_s(effstateget^2) &= lambda u. lambda k. lambda s_1. lambda s_2.
-//     apply(apply(k,s_2),s_2) \
-//   h_s(effstateset^2) &= lambda s'_2. lambda k. lambda s_1. lambda s_2.
-//     apply(apply(k,s'_2),s'_2) \
-
-//   e & "is source program in" langc \
-//   e' &= rn("T1")(e) "or" rn("T2")(e) "or" rn("T3")(e) \
-
-
-//   kw("wrap") &= lambda f. apply(apply(apply(H,(lambda \_. apply((lambda r. lambda s_1. lambda s_2. r),f))),s_1),s_2)
-//   $
-// ] <states-handler>
-
-// The state handler can be attached into the #wraps handler. Because the the translation #rn("T3") is neatly placed under a handler across the program invocation, states handler can be merged into contract checking handler as in @shallow-state-handler.
-
-// #figure(caption: [States handler merged in #rn("T3")])[
-//   $
-//   H &= mu H. handler(h_s, m: s) \
-//   h_s(effcheck) &= lambda tuple(l,tuple(p,v)). lambda k. lambda s.
-//     apply(apply(H,(lambda \_. ife(apply(p,v),apply(k,v),eblame(l)))),s) \
-//   h_s(effstateget) &= lambda u. lambda k. lambda s.
-//     apply(apply(H,lambda \_. apply(k,s)),s) \
-//   h_s(effstateset) &= lambda s'. lambda k. lambda s.
-//     apply(apply(H,lambda \_. apply(k,s')),s'). \
-//   kw("wrap")_s &= lambda f. apply(apply(H,(lambda \_. apply((lambda r. lambda s. r),f))),s)
-//   $
-// ] <shallow-state-handler>
-
-// Because the formal model by @cameron2023trace is un-typed with first-class contracts, we can only give a suggestion how one should adapt trace contracts into the states handler. For each trace contract $trace(v_b,v_p)$, a new state is defined with an identifier. Contract constructor is not needed anymore since the state is created before the program run. The predicate $v_p$ is invoked on each function's input can obtain the state through get operation, and set the new state using set operation of the given state.
-
-// It is suggestive that one moves away from trace contracts, and introduce their own state contract that is easier for compilation. Our OCaml implementation, in @chapter-implementation, does exactly this.
-
-// == Effectful Contracts
-
-// === Effectful Software Contracts
-
-// #let coneff(kappa_1,kappa_2) = $#kappa_1 gt.closed #kappa_2$
-
-// @cameron2024effectful shows how contracts should be updated to integrate them into effect handlers languages. They classify these four terms, of which three of them are added to build the Effectful Contracts system:
-
-// - *Main-Effect Handlers* which is the effect handler for _program_ code,
-// - *Main-Effect Contracts* which is the contract system for _program_ code's effects,
-// - *Contract-Effect Handlers* which is the effect handler for _contract_ code,
-// - *Contract-Effect Contracts* which is the contract system for _contract_ code,
-
-// Main-Effect Handlers is the normal effect handler system that #lange has provided. The other three extensions are explained below.
-
-// *Main-Effect Contracts* $coneff(kappa_1,kappa_2)$ inserts monitors around the effect invocation, guarding the invocation of an effect by the main program,
-
-// $
-// handle(h, mon(k,l,j,coneff(kappa_1,kappa_2),E[apply(perform(op),v)]), m:d) \
-// quad cstep apply(apply(f,mon(k,l,j,kappa_1,v)),(lambda x. handle(h,E[mon(l,k,j,kappa_2,x)],m:d))), \
-// #text[where $op -> f in h$]
-// $
-
-// As can be seen, the handler body $f$ is invoked with a monitor protected value, and the continuation protects the result of the handler. However, this only cares for one monitor. Generalized, users can write programs with nested effectful contracts,
-
-// $mon(k,l,j,coneff(kappa_1,kappa_2), mon(m,n,o,coneff(kappa_3,kappa_4), v))$.
-
-// During effect perform, all contracts will be merged, so the effect's input is protected with $mon(l,k,j,kappa_1,mon(n,m,o,kappa_3,v))$, and similarly for the effect's result. The reduction rule above assumes all effects are intercepted the same, which is not desired. The reduction can be extended to include effect filtering, either by marking monitor with allowed effects, or contracts bind the effect when called. Regardless, this requires effect name as a value.
-
-// *Contract-Effect Handler* provides handlers for contract code's effect. Their argument was that effects invoked by the program code and the contract code must be non-inteference. Their solution is to create a new handler semantics, $handle(h, eff:lozenge.stroked,e)$, for contracts that only contract code can execute.
-
-// *Contract-Effect Contracts* provides an automatic to install handlers without writing the handler. This is embedded as a contract type, $lozenge.stroked h in kappa$. They allow conjuction of contracts with this, $kappa inter.sq lozenge.stroked h$ and during runtime, the corresponding Contract-Effect Handler $handle(h, eff:lozenge.stroked, dot)$ is created.
-
-// === Main-Effect Contracts Adaptation
-
-// Our translation can be extended to provide Main-Effect Contracts. Assumed that effectful contract $mon(k,l,j,coneff(kappa_1,kappa_2),e)$, and other monitor expressions are added directly to $lange$, now protected expression $e$ can invoke effects. First, let $kappa_1,kappa_2$ are contracts that perform no effects, so only main program code can perform effects. Then, the translation for effectful contract is to create a new scoped handler over $e$. The below should describe our translation idea without focusing on typing.
-
-// #rule-set(
-//   prooftree(rule(
-//     name: [Compile-Effectful-Contract],
-//     $I = mon(k,l,j,kappa_1,x)$,
-//     $O = mon(k,l,j,kappa_2,apply(perform(op),I))$,
-//     $compile(type(Gamma\,x,O,tau_2), K)$,
-//     $h = { op -> Lambda alpha. lambda x. lambda k. apply(k,K) }$,
-//     $compile(type(Gamma,e_1,tau_1),e_2)$,
-//     $compile(type(Gamma,mon(k,l,j,coneff(kappa_1,kappa_2),e_1),tau_1), handle(h,e_2,m:d))$,
-//   ))
-// )
-
-// This compiler ensures that if we have nested effectful contracts, they will be invoked and the above handler(s) catchs. Of course, the main effect handler remains at the top. The checking order for input is inside-to-outside, and for output is outside-to-inside. Because the checking is subsequent, there should be no difference in semantics. However, this remains a suggestion without any proof.
-
-// === Contract-Handler Contracts Adaptation
-
-// Contract-Effect Handlers and Contract-Handler Contracts are tricky to implement into our translation(s). These two pieces support contracts interaction, by using state-encoding handler. Because this handler is accessible to the contract code only, and it is generated during runtime, contracts can have different scope to access states. If scoping is not important, global state(s) can be used, as per trace contract adaptation, translation #rn("T3") has already supported contract interaction.
-
-// // #figure(caption: "Shallow check handler with contract-controlled state outside handler")[
-// //   $
-// //   H_1 &= mu H. handler(h_1, m: s) \
-// //   H_2 &= mu H. handler(h_2, m: d) \
-// //   h_1(effcheck) &= lambda tuple(l,tuple(p,v)). lambda k.
-// //     apply(H,(lambda \_. ife(apply(p,v),apply(k,v),eblame(l)))) \
-// //   h_2(effstateget) &= lambda u. lambda k. lambda s.
-// //     apply(apply(H,lambda \_. apply(k,s)),s) \
-// //   h_2(effstateset) &= lambda s'. lambda k. lambda s.
-// //     apply(apply(H,lambda \_. apply(k,s')),s'). \
-// //   kw("wrap")_s &= lambda f. apply(apply(H_2,(apply(H_1,lambda \_. f))),s)
-// //   $
-// // ] <shallow-state-handler-2>
-
-// However, if contract scoping is preferred, adapting this new contract type is not straightforward. If we look closely, wrappers $wrapd,wraps$ can appear in the program at many places, if we do not care about sharing states. Then, Contract-Handler Contracts can install a new handler scope, with the wrappers to handle contract checking. Doing it this way separates the checking of contract, and contract effect states. Following the semantics of Contract-Handler Contracts, the protected value must be a _function accepting one argument_. The following compilation should be suffice:
-
-// #rule-set(
-//   prooftree(rule(
-//     name: [Compile-ContractHandler],
-//     $compile(type(Gamma,e,tau_1 -> tau_2),e')$,
-//     $compile(type(Gamma,h,tau_h),h')$,
-//     $compile(type(Gamma,mon(k,l,j,lozenge.stroked h,e),tau_1 -> tau_2), apply((lambda f : tau_1 -> tau_2. lambda x : tau_1. apply(h',(lambda \_. wraps (lambda \_. apply(f,x))))), e'))$,
-//   ))
-// )
-
-// Where $compile(type(Gamma,h,tau_h),h')$ compiles the handler functions because they may contain monitors. The compiled program still need to be wrapped under $wrapd$ or $wraps$. During runtime, the contracts' effects are handled under the contract handler scope. Because $wraps (lambda \_. apply(f,x))$ returns a value (or blame), the contract handler is removed on completion.
-
-// === Adaption conclusion
-
-// These are suggestive compilations/adaptions of Effectful Software Contracts. While the adaptations of Main-Effect Contracts, and Contract-Handler Contracts adaptions are reasonable, we have not proven their semantics equivalence compared to the original semantics. However, in @chapter-implementation, we show that our #rn("T3") translation with support for Main-Effect Contracts, and using the global state is sufficient to implement the capabilities mentioned by @cameron2024effectful: #rn("ALLOW CALL"), #rn("EXCEPTION"), #rn("FRAMING"), #rn("GHOST STATE"), #rn("MUST CALL"), #rn("NON-REENTRANCE"), #rn("PURE"), #rn("RESTRICTED EFFECTS"), #rn("TERMINATION"), and #rn("UNION CONTRACTS").

@@ -34,6 +34,12 @@
   numbering: "A.1",
 )
 
+#let appendix-definition = mathblock(
+  blocktitle: "Definition",
+  counter: mathcounter,
+  numbering: "A.1",
+)
+
 #let appendix-lemma = mathblock(
   blocktitle: "Lemma",
   counter: mathcounter,

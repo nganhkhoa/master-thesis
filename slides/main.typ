@@ -610,14 +610,16 @@ A recursive value $mu x : tau . v$ only replaces occurences of itself during app
 #rulebox(prooftree(rule(
   name: [Step-E-Perform-Deep],
   $op in.not bop(E) and (op -> f) in h$,
-  $k = lambda^epsilon x . ehandle(h, E[x], m: d, eff: epsilon)$,
+  $op : forall alpha. tau_1 -> tau_2 in Sigma(l)$,
+  $k = lambda^epsilon x : tau_2[alpha:=tau] . ehandle(h, E[x], m: d, eff: epsilon)$,
   $ehandle(h, E[eapply(perform(op, tau: tau), v)], m: d, eff: epsilon) quad estepx quad apply(apply(f[tau], v), k)$,
 )))
 #v(0.4em)
 #rulebox(prooftree(rule(
   name: [Step-E-Perform-Shallow],
   $op in.not bop(E) and (op -> f) in h$,
-  $k = lambda^effs(l,epsilon) x . E[x]$,
+  $op : forall alpha. tau_1 -> tau_2 in Sigma(l)$,
+  $k = lambda^effs(l,epsilon) x : tau_2[alpha:=tau] . E[x]$,
   $ehandle(h, E[eapply(perform(op, tau: tau), v)], m: s, eff: epsilon) quad estepx quad apply(apply(f[tau], v), k)$,
 )))
 ]

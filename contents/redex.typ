@@ -17,13 +17,13 @@
 
 In this chapter, we turn the formal models for the translations into executable Redex models. These Redex models can run tests which consolidate our claim beyond formal proofs.
 
-First, language #langb is defined using `(define-language Base [snip])`, and was extended into #langc by `(define-extended-language Contracts Base [snip])`, and #lange by `(define-extended-language Effects Base [snip])`.
+First, language #langb is defined using `(define-language Base [snip])`, and is extended into #langc by `(define-extended-language Contracts Base [snip])`, and #lange by `(define-extended-language Effects Base [snip])`.
 
 
 
-Effects has an effect signature mapping $Sigma$, defined by mapping from effect names to lists of operations and their signatures. Effects and operations are names, and effect lists $epsilon$ are lists of effect names. The language uses effect lists and effect signature mappings, as well as finding operations in a handler. All finding operations are provided as metafunctions, for use in typing judgments or reduction. Effects represents a blame label as a `party` value and a failed check as `(blame e)`. Its checking judgment accepts blame at any expected result type, provided its argument has type `party`. @redex-effect-language lists selective definitions of Effects.
+Effects has an effect signature mapping $Sigma$, defined by a mapping from effect names to lists of operations and their signatures. Effects and operations are names, and effect lists $epsilon$ are lists of effect names. The language uses effect lists and effect signature mappings, as well as finding operations in a handler. All finding operations are provided as metafunctions, for use in typing judgments or reduction. Effects represents a blame label as a `party` value and a failed check as `(blame e)`. Its checking judgment accepts blame at any expected result type, provided its argument has type `party`. @redex-effect-language lists selected definitions of Effects.
 
-#figure(caption: [Redex Effect language selective definitions])[
+#figure(caption: [Redex Effect language selected definitions])[
 ```redex
 (define-extended-language Effects Base
   (τ ::= ... party ...)
@@ -52,7 +52,7 @@ Effects has an effect signature mapping $Sigma$, defined by mapping from effect 
 ] <redex-effect-language>
 
 
-Next, we define the type-directed compiler(s). However, a Redex judgment can only work with a single language. To work around this, a union language `CompilerLanguage` is defined using `(define-union-language CompilerLanguage (C: Contracts) (E: Effects))`. In `CompilerLanguage`, referencing terms in `Contracts` is possible by prefixing `C:` and referencing terms in `Effects` is possible by prefixing `E:`. The type-directed compiler is defined as a judgment `(compile C:Γ C:x C:τ E:x)` with the mode as `(compile I I O O)`.
+Next, we define the type-directed compiler(s). However, a Redex judgment can only work with a single language. To work around this, a union language `CompilerLanguage` is defined using `(define-union-language CompilerLanguage (C: Contracts) (E: Effects))`. In `CompilerLanguage`, referencing terms in `Contracts` is possible by prefixing `C:` and referencing terms in `Effects` is possible by prefixing `E:`. The type-directed compiler is defined as a judgment `(compile C:Γ C:x C:τ E:x)` with the mode `(compile I I O O)`.
 
 ```redex
 (define-judgment-form CompilerName
@@ -86,7 +86,7 @@ The operation payload is `(t (party p) (t predicate value))`, corresponding to a
 
 The whole-program translations instead use the deep and shallow wrappers shown in @redex-deep-compiler-wrapper and @redex-shallow-compiler-wrapper, respectively. They are defined closely following the formal model in @chapter-compiler.
 
-#figure(caption: "No-handler compiler selective rules")[
+#figure(caption: "No-handler compiler selected rules")[
 ```racket
 [(compile C:Γ C:e_1 (C:τ -> bool) E:e_1)
  (compile C:Γ C:e_2 C:τ E:e_2)
@@ -131,7 +131,7 @@ The whole-program translations instead use the deep and shallow wrappers shown i
 ```
 ]<redex-compiler-non-local>
 
-#figure(caption: "In-place compiler selective rules")[
+#figure(caption: "In-place compiler selected rules")[
 ```racket
 [(compile C:Γ C:e_1 (C:τ -> bool) E:e_1)
  (compile C:Γ C:e_2 C:τ E:e_2)

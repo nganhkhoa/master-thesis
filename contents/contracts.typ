@@ -5,25 +5,32 @@
 #import "/utils.typ": load-bib, no-ref
 #import "@preview/great-theorems:0.1.2": great-theorems-init
 
-#import "/proofs/setup.typ": appendix-theorem, rn
+#import "/proofs/setup.typ": appendix-theorem, appendix-definition, rn
 
 #show: great-theorems-init
 // Body statements share the chapter-scoped counter with the appendices.
 #let theorem = appendix-theorem.with(numbering: "1.1")
+#let definition = appendix-definition.with(numbering: "1.1")
 
 #show: no-ref
 
 == Software Contracts and #langc <chapter-contracts>
 
-This section introduces the concepts of software contracts: monitors and blames, alongside the formal language model #langc. Then it follows up with a few examples using the #langc language. The rest of the document refers to software contracts as contracts.
+This section introduces the concepts of software contracts: monitors and blame, alongside the formal language model #langc. Then it follows up with a few examples using the #langc language. The rest of the document refers to software contracts as contracts.
 
-_Contracts describe obligations_ of two parties, the client and the server over a piece of code, a function, provided by the server. The client's obligation is to provide correct input(s), and the server's obligation is to return correct output(s). Obviously the code itself cannot observe the interaction between client and server. Therefore, a thin wrapper is placed around the function to observe interactions. This thin wrapper is called a monitor, first introduced as an _obligation expression_ by @robert2002contracts for higher-order contracts. The monitor keeps track of the parties involved, and reports the party failing to meet its obligation.
+_Contracts describe obligations_ of two parties, the client and the server, over a piece of code, a function, provided by the server. The client's obligation is to provide correct input(s), and the server's obligation is to return correct output(s). Obviously, the code itself cannot observe the interaction between client and server. Therefore, a thin wrapper is placed around the function to observe interactions. This thin wrapper is called a monitor, first introduced as an _obligation expression_ by @robert2002contracts for higher-order contracts. The monitor keeps track of the parties involved, and reports the party failing to meet its obligation.
 
-When writing programs, the function definition, its usage and contract may be defined separately. A function can be defined in module $A$, used in module $B$, and its contract defined in module $C$. The monitor is placed during compilation time, or before runtime (for an interpreter) at occurrences of its usage in module $B$. Together they form the monitor labels: $A$ for the server, $B$ for the client, and $C$ for the contract location. Similar techniques are applied to naming labels for monitors, usually involving module names, or function names.
+When writing programs, the function definition, its usage and contract may be defined separately. A function can be defined in module $A$, used in module $B$, and its contract defined in module $C$. The monitor is placed during compilation time, or before runtime (for an interpreter) at occurrences of its usage in module $B$. Together, they form the monitor labels, written as a tuple `(A,B,C)`: $A$ for the server, $B$ for the client, and $C$ for the contract location. Similar techniques are applied to naming labels for monitors, usually involving module names, or function names.
 
-To turn #langb into a language with contracts, #langc, at least two components must be added, contracts $kappa$ and monitors $mon(k,l,j,kappa,e)$. The rest of the section describes the #langc language, with examples, and its theorems.
+Consider the following example. A function `order-wine(age)` at module `A` is protected with a contract `can-order-wine` defined on module `C`, and used at module `B`. Then the monitor installed at the usage site is `(A,B,C)`. On receiving the arguments, they are protected with monitors labeled `(B,A,C)`. This is because the client, at usage site `B`, provides the arguments and is responsible. On function return, the result is protected with a monitor `(A,B,C)`, because the function, defined in module `A`, is responsible if the result is incorrect.
 
-There are three types of contracts: flat $flat(e)$, function $kappa_1 -> kappa_2$ and dependent $dep(kappa_1,lambda y. kappa_2)$. Contracts have their own type $con(tau)$. In #langc, contracts are not values or expressions.
+In the presence of a dependent contract, a contract can use the function's arguments. These arguments are protected with monitors labeled `(B,C,C)`. If the argument is a value, then the client, at usage site `B`, is responsible because the client provides it. If the argument is a function, and the contract invokes the argument, then the contract, defined at module `C`, is responsible. This label setup is called indy semantics by @christos2012complete.
+
+=== #langc language
+
+We extend #langb to support contracts, as the #langc language. Two main components are added: contracts $kappa$ and monitors $mon(k,l,j,kappa,e)$. The rest of the section describes the #langc language, with examples, and its theorems.
+
+There are three types of contracts: flat $flat(e)$, function $kappa_1 -> kappa_2$ and dependent $dep(kappa_1,lambda y. kappa_2)$. Contracts have their own type $con(tau)$. Contracts are not values or expressions.
 
 When a flat contract $flat(e)$ is used on a base value, such as a number, a boolean, or a tuple, the predicate $e$ runs against the value and should return $trueb$. If the predicate returns $falseb$, the contract is unsatisfied. A predicate $e$ has type $tau -> boolt$; the flat contract of this predicate is of type $con(tau)$.
 
@@ -35,7 +42,7 @@ A dependent contract $dep(kappa_1,lambda y. kappa_2)$ also has domain and range 
 
 With contract $kappa$, a monitor $mon(k,l,j,kappa,e)$ protects an expression $e$. The labels identify the parties involved in the contract: $k$ identifies the server providing the protected expression, $l$ identifies its client, and $j$ identifies the party providing the contract. We often refer to labels as a tuple of $(k,l,j)$ in the order of the server, the client, and the contract. A monitor keeps the obligation propagated as described above. During evaluation, a monitor switches to a check expression $check(k,l,e,v)$ or a guard value $guard(v,kappa,k,l,j)$. A check means that a flat contract check is being performed. A guard is a monitor waiting for a function application. These two runtime constructs will become less obscure when we discuss the semantics of #langc. Besides these two constructs, #langc also has a blame expression $blame(k,j)$ reporting an error at party $k$ from a contract at party $j$. The syntax extension into #langc can be found in @contracts-syntax.
 
-The typing judgement of #langc is extended from that of #langb, reusing the syntax $type(Gamma,e,tau)$. The same syntax is also being used to type a contract $type(Gamma,kappa,con(tau))$, read as "under context $Gamma$, the contract $kappa$ is a contract for any expression of type $tau$", because variables may appear in contracts. Typing of contracts was described during the explanation of contracts above. Monitor typing ensures contract and expression types are compatible. #langc only accepts programs where contracts of type $con(tau)$ are used with expressions of type $tau$. Although check expressions, and guard values do not appear in the surface syntax, they are also given their own type rules for the Type Preservation theorem. A check expression’s checking code is of type $boolt$, and a guard value is typed similarly to a monitor. The added type rules for #langc are in @contracts-type-rules.
+The typing judgement of #langc is extended from that of #langb, reusing the syntax $type(Gamma,e,tau)$. The same syntax is also being used to type a contract $type(Gamma,kappa,con(tau))$, read as "under context $Gamma$, the contract $kappa$ is a contract for any expression of type $tau$", because variables may appear in contracts. Typing of contracts was described during the explanation of contracts above. Monitor typing ensures contract and expression types are compatible. #langc only accepts programs where contracts of type $con(tau)$ are used with expressions of type $tau$. Although check expressions and guard values do not appear in the surface syntax, they are given their own type rules to prove @langc-Type-Safety. A check expression’s checking code is of type $boolt$, and a guard value is typed similarly to a monitor. The added type rules for #langc are in @contracts-type-rules.
 
 #langc semantics are defined by redex reduction $e_1 cstepx e_2$ and whole program reduction $e_1 cstep e_2$ with reflexive transitive closure $e_1 cstep1 e_2$. #langc also reuses the redex reduction of #langb by #rn("Step-C-Base"). Because the language is call-by-value, its evaluation context is extended from #langb with $mon(k,l,j,kappa,E)$ and $check(k,j,E,v)$. A blame expression propagates and eventually stops the execution as in #rn("Step-C-Blame"). All reduction rules are displayed in @contracts-reduction-rules.
 
@@ -179,7 +186,19 @@ Guard applications switch their labels according to the indy semantics by @chris
 
 === Type Safety
 
-#langc is safe by progress and preservation. Because the language can stop on blame expressions, the progress theorem is given an extra case.
+#definition(title: [#langc Well-Typed Expression])[
+A #langc expression $e$ is _well-typed_ if $type(Gamma,e,tau)$ for some context $Gamma$ and type $tau$.
+]
+
+#definition(title: [#langc Closed Expression])[
+An expression $e$ is _closed_ if $type(dot,e,tau)$ for some type $tau$.
+]
+
+#definition(title: [#langc Program])[
+A closed expression is a _program_.
+]
+
+@langc-Type-Safety states that a #langc program does not get stuck, by progress and preservation. However, it can enter a "blaming" state.
 
 #theorem(title: [#langc Type Safety])[
 
@@ -191,14 +210,14 @@ Guard applications switch their labels according to the indy semantics by @chris
 
 #let erase(e) = $"erase"(#e)$
 
-#langc satisfies the erasure theorem by the erasure function $erase(e)$ as a homomorphic function over expressions $e in langc$ that removes monitors.
+A #langc program executing successfully should retain the same behavior if contracts are removed by @langc-contract-erasure. Let $erase(e)$ be the metafunction removing monitors over expression $e$ recursively.
 
 $erase(mon(k,l,j,kappa,e)) = erase(e)$.
 
 
 #theorem(title: "Contract Erasure Theorem")[
 
-  If $e' = erase(e)$ and $e cstep1 b$, then $e' step1 b$.
+  If $type(dot,e,boolt)$ and $e' = erase(e)$ and $e cstep1 b$, then $e' step1 b$.
 ] <langc-contract-erasure>
 
 #include "/models/contracts.typ"

@@ -150,13 +150,17 @@
 #let effstateset = $#text(fill: rgb("#009E73"), weight: "regular", math.scr("M"))$
 #let heffcheck = $ekw("h")_effcheck$
 #let heffstate = $ekw("h")_effstate$
-// Compilation derivations record the compiler variant above the arrow:
-// d = deep, s = shallow, l = in-place handler. Deep is the default for generic rules.
+
+
+// l is the in-place compiler, s its shallow-handler variant, and none
+// the no-handler compiler.
 #let compile(src, target, m: none) = {
-  if m != none or m == l {
-    $#src med arrow.r.twohead med #target$
-  } else {
+  if m == none {
     $#src med arrow.r.twohead.bar med #target$
+  } else if m.text == "s" {
+    $#src med attach(arrow.r.twohead, tr: s) med #target$
+  } else {
+    $#src med arrow.r.twohead med #target$
   }
 }
 #let typecompile(t) = $#t^*$

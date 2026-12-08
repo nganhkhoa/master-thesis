@@ -6,11 +6,12 @@
 
 #import "@preview/great-theorems:0.1.2": great-theorems-init
 
-#import "/proofs/setup.typ": appendix-theorem, rn
+#import "/proofs/setup.typ": appendix-theorem, appendix-definition, rn
 
 #show: great-theorems-init
 // Body statements share the chapter-scoped counter with the appendices.
 #let theorem = appendix-theorem.with(numbering: "1.1")
+#let definition = appendix-definition.with(numbering: "1.1")
 
 #show: no-ref
 
@@ -24,9 +25,9 @@ Algebraic effect handlers provide programmers with a universal way to define sid
 
 Effect invocations are functions with their bodies defined in an in-scope handler. Effects are invoked with a value, similarly to function applications. When the execution reaches an effect invocation, it "looks" upwards for any handler already installed. Only the closest handler is used. Because of this, invoking the same effect in two different scopes may have different interpretations depending on the handler installed. From the handler’s perspective, it "catches" an effect invocation. A nice thing about handlers is that they can "throw" the effect again for upper handlers to catch. Usually effects are named, and handlers "catch" effects by name.
 
-Different naming schemes exist, and in this dissertation, we use the naming scheme used by the Koka language. It is best to illustrate the naming scheme using an example program that has access to the console and wants to read or write from the console. Programmers can define this as an _effect_ $"Console"$ with two _operations_ $"Read","Write"$. Then, they can write invocations to the operations, not effects. A function calling an operation that is defined in some effect $epsilon$ is said to "_produce an effect $epsilon$_", or "_has an effect $epsilon$_". E.g., a function calling $"Write"$ "produces effect $"Console"$" or "has effect $"Console"$".
+Different naming schemes exist, and in this dissertation, we use the naming scheme used by the Koka language. It is best to illustrate the naming scheme using an example program that has access to the console and wants to read from or write to the console. Programmers can define this as an _effect_ $"Console"$ with two _operations_ $"Read","Write"$. Then, they can write invocations to the operations, not effects. A function calling an operation that is defined in some effect $epsilon$ is said to "_produce an effect $epsilon$_", or "_has an effect $epsilon$_". E.g., a function calling $"Write"$ "produces effect $"Console"$" or "has effect $"Console"$".
 
-Invoking an operation is undefined without any handler installed. Therefore, programmers must manually install a handler in the program, or the part of the code using the effect. A handler for an effect is a mapping between all operations to its handler functions, ${ "Read" -> f_"read"; "Write" -> f_"write" }$. Assume the function `write_text` writes to the console using the operation $"Write"$. This function is said to perform the $"Console"$ effect and programmers must install a handler for the $"Console"$ effect for this function. Handler installation is omitted here, since it depends on the language's syntax. Readers can imagine that a special syntax is introduced to install a handler onto a function.
+Invoking an operation is undefined without any handler installed. Therefore, programmers must manually install a handler in the program, or in the part of the code using the effect. A handler for an effect is a mapping from all operations to their handler functions, ${ "Read" -> f_"read"; "Write" -> f_"write" }$. Assume the function `write_text` writes to the console using the operation $"Write"$. This function is said to perform the $"Console"$ effect and programmers must install a handler for the $"Console"$ effect for this function. Handler installation is omitted here, since it depends on the language's syntax. Readers can imagine that a special syntax is introduced to install a handler onto a function.
 
 Handler functions are called with a continuation. Effect invocations interrupt the current program flow, but they are expected to continue from where they interrupt. For this to work, an effect invocation "packs" the rest of the work [up to the handler] into a _continuation_, and sends it to the handler function together with the invoked value. The handler works with the value, and when it finishes, resumes with the continuation. Usually, the continuation receives a value as the effect result, e.g., reading from the console returns the value read. The continuation captures work up to the handler, not the whole program. A continuation is nothing special but a function, and the handlers can use it in many different ways. They can ignore the continuation to implement early return, or error reporting. They can invoke the continuation more than once, although it is strictly discouraged. They can return the continuation, but it is also strictly discouraged.
 
@@ -174,13 +175,13 @@ To find $h$, we provide a metafunction $bop(E)$ that collects possible operation
 
 In the typed version, an effect invocation can be polymorphic. An operation $op$ can be invoked with values of different types. Therefore, the syntax is adjusted to allow type specification on perform and during handler reduction, $apply(apply(perform(op), tau), v)$ and $apply(apply(f[tau],v),k)$. Other redexes are inherited from #langb as in #rn("Step-E-Base"). And errors stop the program by truncating the program into an error #rn("Step-E-Error"). Readers can find all reduction rules in @effects-reduction-rules.
 
-Before we discuss the typing judgement for #lange, we define how to annotate effect lists. A function may invoke multiple effects, for example writing to the console (first effect, $"Console"$) and accessing the internet (second effect, $"Network"$). For that reason, $effs("Console","Network")$ denotes the use of two effects. The syntax can be nested, however they should be considered equivalent to its flattened representation. Moreover, the order of effects is not important.
+Before we discuss the typing judgement for #lange, we define how to annotate effect lists. A function may invoke multiple effects, for example writing to the console (first effect, $"Console"$) and accessing the internet (second effect, $"Network"$). For that reason, $effs("Console","Network")$ denotes the use of two effects. The syntax can be nested; however, it should be considered equivalent to its flattened representation. Moreover, the order of effects is not important.
 
 $effs(l_1,l_2,...,l_n) eq.triple effs(l_1,effs(l_2,effs(...,l_n)))$ and $effs(l_1,l_2) eq.triple effs(l_2,l_1)$.
 
 We use $epsilon$ to denote effect lists, and $mteff$ to denote an empty effect list.
 
-The typing judgement for #lange is defined using $type(Sigma\;Gamma,e,tau,eff:epsilon)$, read as "under effect signature store $Sigma$, and context $Gamma$, expression $e$ has type $tau$ and might produce effects in $epsilon$". Effect signature store is a mapping between effects and set of operation to its signature, so that the following is used to annotate an operation is in the store $"Write" -> tau_"Write" in Sigma("Console")$. However, effect signature store $Sigma$ is known and not modified during the typing process, we write $type(Gamma,e,tau,eff:epsilon)$ if $Sigma$ is clear from context. While the type is derived, effects are provided as part of the context. Typing a program in #lange starts with $mteff$, $type(dot,e,tau,eff:mteff)$. To validate the effects that may occur during the program, the following expressions are augmented with effects, $lambda^epsilon x : tau. e$, $handler(h,m:m,eff:epsilon)$, $handle(h,e,m:m,eff:epsilon)$, and $perform(op,tau:tau,eff:epsilon)$. Effect annotations are mostly kept, except during a handle expression, where it can add a new effect because a new effect handler is in scope. Handler $h$ has a separate typing judgement, $type(Gamma, m : h, tau, eff:l \| epsilon, type:"ops")$ read as "under context $Gamma$, handler type $m$, the handler $h$ has type $tau$, handles effects $l$ and inherits effects $epsilon$". This judgement can rule out effect $l$ that is handled by the handler $h$. Another typing judgement is used for values, $type(Gamma,e,tau,type:"val")$; this includes normal values as well as $perform(op,tau:tau,eff:epsilon)$ and $handler(h,m:m)$. Because a value cannot invoke effects, this judgement is defined to separate typing of expressions and values.
+The typing judgement for #lange is defined using $type(Sigma\;Gamma,e,tau,eff:epsilon)$, read as "under effect signature store $Sigma$, and context $Gamma$, expression $e$ has type $tau$ and might produce effects in $epsilon$". An effect signature store is a mapping from effects to sets of operations and their signatures, so that the following is used to annotate that an operation is in the store $"Write" -> tau_"Write" in Sigma("Console")$. However, effect signature store $Sigma$ is known and not modified during the typing process, so we write $type(Gamma,e,tau,eff:epsilon)$ if $Sigma$ is clear from context. While the type is derived, effects are provided as part of the context. Typing a program in #lange starts with $mteff$, $type(dot,e,tau,eff:mteff)$. To validate the effects that may occur during the program, the following expressions are augmented with effects, $lambda^epsilon x : tau. e$, $handler(h,m:m,eff:epsilon)$, $handle(h,e,m:m,eff:epsilon)$, and $perform(op,tau:tau,eff:epsilon)$. Effect annotations are mostly kept, except during a handle expression, where it can add a new effect because a new effect handler is in scope. Handler $h$ has a separate typing judgement, $type(Gamma, m : h, tau, eff:l \| epsilon, type:"ops")$ read as "under context $Gamma$, handler type $m$, the handler $h$ has type $tau$, handles effects $l$ and inherits effects $epsilon$". This judgement can rule out effect $l$ that is handled by the handler $h$. Another typing judgement is used for values, $type(Gamma,e,tau,type:"val")$; this includes normal values as well as $perform(op,tau:tau,eff:epsilon)$ and $handler(h,m:m)$. Because a value cannot invoke effects, this judgement is defined to separate typing of expressions and values.
 
 Most typing rules are trivial; we select the two typing rules for handlers, #rn("T-E-Ops-Deep") and #rn("T-E-Ops-Shallow"), which require some explanations. A handler
 
@@ -195,23 +196,35 @@ must first have all the $op_i$ defined in $Sigma(l)$. The type of $op_i : forall
 
   $f = Lambda alpha. lambda x. lambda k. handle(h', apply(k,x), m:m)$, where $h'$ is a handler for effect $l$.
 
-  In a different settings, where effects weakening is allowed, continuation can be typed without the handler effect. This is given without proof, designing a good effect type system is a complex process.
+  Different type systems may be able to solve this problem. However, designing type systems is not the focus of our thesis.
 ]
 
-One final remark is that #lange's type system does not allow effect weakening. Therefore, the expression $handle(h,e,m:m)$ requires $e$ to invoke the effect in $h$, or that $handler(h,m:m)$ requires application to an effect-invoking function. The rest of the typing rules are in @effects-type-rules.
+One final remark is that #lange's type system does not allow effect weakening. Therefore, the expression $handle(h,e,m:m)$ requires $e$ to invoke the effect in $h$, or $handler(h,m:m)$ requires application to an effect-invoking function. The rest of the typing rules are in @effects-type-rules.
 
 === Type Safety <effects-type-safety>
 
-Following @ningning2020effect, #lange (with additions to System $F^epsilon$) enjoys type safety through progress and preservation. Preservation also preserves effects in its judgement.
+#definition(title: [#lange Well-Typed Expression])[
+For a given effect signature store $Sigma$, a #lange expression $e$ is _well-typed_ if $type(Sigma\;Gamma,e,tau,eff:mteff)$ for some context $Gamma$ and type $tau$.
+]
+
+#definition(title: [#lange Closed Expression])[
+For a given effect signature store $Sigma$, an expression $e$ is _closed_ if $type(Sigma\;dot,e,tau,eff:mteff)$ for some type $tau$.
+]
+
+#definition(title: [#lange Program])[
+A closed expression is a _program_.
+]
+
+Following @ningning2020effect, #lange (with additions to System $F^epsilon$) enjoys type safety through progress and preservation. Preservation also preserves effects in its judgement. Programs are type safe under the empty effect, as in @lange-effects-progress and @lange-effects-preservation.
 
 #theorem(title: [#lange Progress])[
 
-If $type(dot, e_1, tau, eff: mteff)$ then $e_1$ is a value or $e_1 = eblame(p)$ or $e_1 estep e_2$.
+If $type(Sigma\;dot, e_1, tau, eff: mteff)$ then $e_1$ is a value or $e_1 = eblame(p)$ or $e_1 estep e_2$.
 ] <lange-effects-progress>
 
 #theorem(title: [#lange Preservation])[
 
-If $type(dot, e_1, tau, eff: mteff)$ and $e_1 estep e_2$ then $type(dot, e_2, tau, eff: mteff)$.
+If $type(Sigma\;dot, e_1, tau, eff: mteff)$ and $e_1 estep e_2$ then $type(dot, e_2, tau, eff: mteff)$.
 ] <lange-effects-preservation>
 
 #include "/models/effects.typ"
@@ -220,7 +233,7 @@ If $type(dot, e_1, tau, eff: mteff)$ and $e_1 estep e_2$ then $type(dot, e_2, ta
 
 === Why not Frank?
 
-This section briefly mentions the Frank language @lukas2020doo, which also models the effect handlers and why it was not chosen as the basis for #lange.
+This section briefly mentions the Frank language @lukas2020doo, which also models effect handlers, and explains why it was not chosen as the basis for #lange.
 
 Frank separates values and computations, which are given different types. Effects are only possible in computations. Frank supports both deep and shallow handlers in its semantics. The distinctive feature of Frank is a _multihandler_, capturing effects from multiple handlers at once.
 
