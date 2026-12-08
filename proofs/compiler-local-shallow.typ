@@ -55,7 +55,7 @@ Before we define relations that will be used in the simulation proof below. We d
   ]
 
   Abuse of notation: If $(v,v') in R_v$, we write $v attach(~, br: R_v) v'$ or $v ~ v'$. We write $rel(v)$ for any value $rel(v)$ satisfying $v ~ rel(v)$.
-  The relation $v ~ v'$ holds if $compile(v,v',m:l)$.
+  The relation $v ~ v'$ holds if $compile(v,v',m:s)$.
 
   #v(1em)
   #grid(
@@ -99,7 +99,7 @@ Before we define relations that will be used in the simulation proof below. We d
   ]
 
   Abuse of notation: If $(e,e') in R_e$, we write $e attach(~, br: R_e) e'$ or $e ~ e'$. We write $rel(e)$ for any expression $rel(e)$ satisfying $e ~ rel(e)$.
-  Similarly, $e ~ e'$ if $compile(e,e',m:l)$.
+  Similarly, $e ~ e'$ if $compile(e,e',m:s)$.
 
   #v(1em)
   #grid(
@@ -260,18 +260,18 @@ By induction on the structure of $E$. Follows @compiler-context-breakdown becaus
 
 #lemma(title: "Compiler is subset of Relation")[
 
-If $compile(e,e', m: l)$ then $e ~ e'$
+If $compile(e,e', m: s)$ then $e ~ e'$
 ] <compiler-local-shallow-compiler-is-relation>
 
 #proof(of: <compiler-local-shallow-compiler-is-relation>)[
 
-By induction on structure of $compile(e_1,e_2, m: l)$.
+By induction on structure of $compile(e_1,e_2, m: s)$.
 
 - Case #prooftree(rule(
     $compile(e_3, e_5, m: s)$,
     $compile(e_4, e_6, m: s)$,
     $z in.not "fv"(e_5)$,
-    $compile(mon(k,l,j,flat(e_3),e_4), handle(heffcheck,apply(perform(effcheck), tuple(k, tuple((lambda z. apply(e_5,z)), e_6))),m:s), m: l)$,
+    $compile(mon(k,l,j,flat(e_3),e_4), handle(heffcheck,apply(perform(effcheck), tuple(k, tuple((lambda z. apply(e_5,z)), e_6))),m:s), m: s)$,
   ))
 
   #derivation((
@@ -282,10 +282,10 @@ By induction on structure of $compile(e_1,e_2, m: l)$.
   ))
 
 - Case #prooftree(rule(
-        $compile(e_3, e_4, m: l)$,
+        $compile(e_3, e_4, m: s)$,
         $compile(lambda f. lambda x. mon(k,l,j,kappa_2,apply(f, mon(l,k,j,kappa_1,x))),
-          e_5, m: l)$,
-        $compile(mon(k,l,j,kappa_1->kappa_2,e_3),apply(e_5, e_4), m: l)$,
+          e_5, m: s)$,
+        $compile(mon(k,l,j,kappa_1->kappa_2,e_3),apply(e_5, e_4), m: s)$,
       ))
 
   #derivation((
@@ -296,10 +296,10 @@ By induction on structure of $compile(e_1,e_2, m: l)$.
   ))
 
 - Case #prooftree(rule(
-        $compile(e_3, e_4, m: l)$,
+        $compile(e_3, e_4, m: s)$,
         $compile(lambda f. lambda x. apply((lambda y. mon(k,l,j,kappa_2,apply(f, mon(l,k,j,kappa_1,x)))), mon(l,j,j,kappa_1,x)),
-          e_5, m: l)$,
-        $compile(mon(k,l,j,dep(kappa_1, lambda y. kappa_2),e_3),apply(e_5, e_4), m: l)$,
+          e_5, m: s)$,
+        $compile(mon(k,l,j,dep(kappa_1, lambda y. kappa_2),e_3),apply(e_5, e_4), m: s)$,
       ))
 
 
@@ -327,13 +327,7 @@ treq(e,e') = cases(
 $
 
 
-#theorem(title: [Translation Observable Semantics Equivalence])[
-
-  If $compile(e,e',m:l)$ and $e cstep1 r$, then $e' estep1 rel(r)$,
-
-] <t1s-semantics-equivalence>
-
-#proof(of: <t1s-semantics-equivalence>)[
+#proof(of: <t1s-observable-semantics-equivalence>)[
 
   #derivation((
     ($e ~ e'$, [@compiler-local-shallow-compiler-is-relation]),
