@@ -188,7 +188,7 @@ let nested () =
 
 We run each program under either `Contract.run` (the shallow handler) or `Contract.run_deep` (the deep handler). An iteration runs the chosen program once under the chosen handler, installing the handler for that run. The benchmark program is run under multiple iterations to artificially increase the check counts. Measurements are performed using OCaml's `Unix.gettimeofday` difference. The measurements include handler installation, loop execution, and garbage collection during the timed interval.
 
-@ocaml-benchmark-result shows the result for the benchmark using OCaml 5.4.1 on Linux kernel 7.3.7 running Intel Core Ultra 5 125H. The deep handler takes less time in most cases. The smallest measurements are sensitive to clock resolution and timing noise. These measurements support using a deep handler as the default handler wrapper, or #T2 as the translation chosen for the OCaml implementation. These results, however, do not guarantee the same conclusion over bigger programs or in another language implementation such as Koka or Haskell.
+@ocaml-benchmark-result shows the result for the benchmark using OCaml 5.4.1 on Linux kernel 7.3.7 running Intel Core Ultra 5 125H. The deep handler version takes less time in most cases. These measurements support using a deep handler as the default handler wrapper, or #T2 as the translation chosen for the OCaml implementation. These results, however, do not guarantee the same conclusion over bigger programs or in another language implementation such as Koka or Haskell.
 
 #figure(
   caption: [OCaml implementation benchmark results],

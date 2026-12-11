@@ -52,7 +52,7 @@ jobs:
           mkdir -p build/models build/proofs
 
           # Absolute imports such as "/setup.typ" are rooted at the repository.
-          typst compile --root . main.typ build/default.pdf
+          typst compile --root . main.typ build/thesis.pdf
           typst compile --root . slides/main.typ build/slides.pdf
 
           # Publish every model/proof that compiles. Drafts must not prevent the
@@ -104,7 +104,7 @@ jobs:
         with:
           tag_name: ${{ steps.vars.outputs.tag_name }}
           name: ${{ steps.vars.outputs.release_name }}
-          files: build/default.pdf
+          files: build/thesis.pdf
 
       - name: Deploy PDF reader site to GitHub Pages
         uses: peaceiris/actions-gh-pages@v4

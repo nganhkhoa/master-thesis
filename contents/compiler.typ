@@ -101,7 +101,7 @@ From the above analysis, we apply recursion to ensure the whole expression is co
 
 #definition(title: [In-place compiler])[
 
-  The in-place compiler is defined by judgement $compile(type(Gamma,e,tau),e',m:l)$. The compiler takes an #langc expression $e$ of type $tau$ under context $Gamma$ and outputs an #lange expression $e'$.
+  The in-place compiler is defined by judgement $compile(type(Gamma,e,tau),e',m:l)$. The compiler takes an #langc expression $e$ of type $tau$ under context $Gamma$ and outputs an #lange expression $e'$. Rules under this compiler are prefixed with #rn("Compile-InPlace").
 ] <definition-in-place-compiler>
 
 We continue to discuss the in-place compiler _using a deep handler_ for flat contract translation. The compiler compiles flat contracts into an effect invocation wrapped with the handler #h1 as in #rn("Compile-InPlace-Flat"). The rules for function contracts #rn("Compile-InPlace-Func") and dependent contracts #rn("Compile-InPlace-Dep") decompose the domain and range contracts and apply them again using a lambda, as described previously. The new lambdas are created using new variables. Newly introduced monitors during decomposition follow the indy semantics of @christos2011correct, and swap their labels.
@@ -140,7 +140,7 @@ We continue to discuss the in-place compiler _using a deep handler_ for flat con
 #v(1em)
 ] <compiler-in-place-rules>
 
-Other compilation rules are homomorphic over $e in langc$, and are defined by the typing judgement of $type(Gamma,e,tau)$ over $e in langc$. Observe closely, this in-place compiler produces no term with effects. The only place where an effect occurs is in the result of flat contract compilation, but it is wrapped under a handler in-place, resolving the effect.
+Other compilation rules are homomorphic over $e in langc$. Observe closely, this in-place compiler produces no term with effects. The only place where an effect occurs is in the result of flat contract compilation, but it is wrapped under a handler in-place, resolving the effect.
 
 @compiler-type-ts-in-place states that types are preserved after in-place compilation, given function type equality $tau_1 -> tau_2 eq.delta teff(tau_1,mteff,tau_2)$. @compiler-type-ts-in-place-closed extends the theorem for closed programs.
 
@@ -216,7 +216,7 @@ $
 
   If $T1s(e) = e'$ and $e cstep1 r$, then $e' estep1 rel(r)$.
 
-  Where $e'$ reduces under the untyped semantics of #lange.
+  Where $e'$ reduces under the untyped semantics of #lange. Assuming that effect look up is strictly upwards for a matching operation in closest handler.
 ] <t1s-observable-semantics-equivalence>
 
 
@@ -230,7 +230,7 @@ Translation #T1 establishes a direct correspondence between contract monitors an
 
 #definition(title: [No-Handler compiler])[
 
-  The No-Handler compiler is defined by judgement $compile(type(Gamma,e,tau),e')$. The compiler takes an #langc expression $e$ of type $tau$ under context $Gamma$ and outputs an #lange expression $e'$.
+  The No-Handler compiler is defined by judgement $compile(type(Gamma,e,tau),e')$. The compiler takes an #langc expression $e$ of type $tau$ under context $Gamma$ and outputs an #lange expression $e'$. Rules under this compiler are prefixed with #rn("Compile-NoH").
 ] <definition-no-handler-compiler>
 
 Under the No-handler compiler, the flat contract compilation rule is adjusted from the in-place compiler to remove the handler installation as in #rn("Compile-NoH-Flat"). Rules #rn("Compile-NoH-Func") and #rn("Compile-NoH-Dep") both mirror the in-place compiler. Because this compiler produces an extra effect, the compiled output can only be typable if it declares effects $effs(heffcheck)$ into lambdas as in #rn("Compile-NoH-Lambda"). This should allow the type system of #lange to type check any output expression under effect $effs(heffcheck)$.
@@ -257,11 +257,13 @@ Lambdas are added with effects, $effs(heffcheck)$, so it is required that some f
 #v(1em)
 ] <compiler-no-handler-rules>
 
-@compiler-type-ts states that the no-handler compiler preserves type up to type conversion, and type checks over the effect $effs(heffcheck)$. A compiled program [from the no-handler compiler] should be typed under the new effect signature. This updated signature says that the predicate can invoke the contract checking effect. As in the in-place compiler, the fresh lambda delays evaluation of the predicate expression until after the protected expression has evaluated; its latent effect accounts for checks performed while evaluating or applying that predicate.
+@compiler-type-ts states that the no-handler compiler preserves type up to type conversion, and type checks over the effect $effs(heffcheck)$. A compiled program [from the no-handler compiler] should be typed under the new effect signature.
 
 $
 effcheck : forall alpha. tuple(blab, tuple(teff(alpha,effs(heffcheck),boolt),alpha)) -> alpha in Sigma(heffcheck)
 $
+
+This updated signature says that the predicate can invoke the contract checking effect. As in the in-place compiler, the fresh lambda delays evaluation of the predicate expression until after the protected expression has evaluated; its latent effect accounts for checks performed while evaluating or applying that predicate.
 
 #theorem(numbering: "1.1", title: "No-Handler Compiler Type Preservation")[
 
